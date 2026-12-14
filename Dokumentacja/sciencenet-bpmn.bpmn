@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  id="Definitions_ScienceNet"
+  targetNamespace="http://sciencenet.local/bpmn"
+  exporter="ScienceNet Generator"
+  exporterVersion="1.0">
+
+  <bpmn:collaboration id="Collaboration_ScienceNet">
+    <bpmn:participant id="Participant_ScienceNet" name="Portal ScienceNet – Przepływ wyszukiwania (DB / NASA API)" processRef="Process_SearchFlow" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_SearchFlow" name="Przepływ wyszukiwania ScienceNet" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_1">
+      <bpmn:lane id="Lane_Frontend" name="Użytkownik / Frontend (Next.js SPA)">
+        <bpmn:flowNodeRef>StartEvent_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SendQuery</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_RenderUI</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_1</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Backend" name="Backend (FastAPI)">
+        <bpmn:flowNodeRef>Gateway_FirstQuery</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_FoundInDB</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Merge</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_StreamResponse</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Data" name="Baza Danych i NASA API">
+        <bpmn:flowNodeRef>Task_QueryDB</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_FetchNASA</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SaveToDB</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="StartEvent_1" name="Wpisanie frazy wyszukiwania">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:userTask id="Task_SendQuery" name="Wysłanie zapytania (GET /api/search/stream)">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_FirstQuery" name="Czy pierwsze odpytanie (baza pusta)?">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_FirstYes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_FirstNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Task_QueryDB" name="Wyszukaj wyniki w lokalnej bazie danych">
+      <bpmn:incoming>Flow_FirstNo</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_FoundInDB" name="Czy znaleziono w bazie?">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_FoundYes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_FoundNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Task_FetchNASA" name="Odpytaj darmowe API NASA (async httpx)">
+      <bpmn:incoming>Flow_FirstYes</bpmn:incoming>
+      <bpmn:incoming>Flow_FoundNo</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Task_SaveToDB" name="Zapisz pobrane wyniki w bazie danych">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_Merge" name="Połączenie ścieżek">
+      <bpmn:incoming>Flow_FoundYes</bpmn:incoming>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Task_StreamResponse" name="Strumieniuj wyniki i zdjęcia pojedynczo (SSE/NDJSON)">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:userTask id="Task_RenderUI" name="Asynchroniczne ładowanie zdjęć + Lazy Loading (SPA)">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:endEvent id="EndEvent_1" name="Wyświetlenie wyników użytkownikowi">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_1" targetRef="Task_SendQuery" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_SendQuery" targetRef="Gateway_FirstQuery" />
+    <bpmn:sequenceFlow id="Flow_FirstNo" name="Nie (kolejne wyszukiwanie)" sourceRef="Gateway_FirstQuery" targetRef="Task_QueryDB" />
+    <bpmn:sequenceFlow id="Flow_FirstYes" name="Tak (pierwsze odpytanie)" sourceRef="Gateway_FirstQuery" targetRef="Task_FetchNASA" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_QueryDB" targetRef="Gateway_FoundInDB" />
+    <bpmn:sequenceFlow id="Flow_FoundYes" name="Tak (z bazy)" sourceRef="Gateway_FoundInDB" targetRef="Gateway_Merge" />
+    <bpmn:sequenceFlow id="Flow_FoundNo" name="Nie (brak w bazie)" sourceRef="Gateway_FoundInDB" targetRef="Task_FetchNASA" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_FetchNASA" targetRef="Task_SaveToDB" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_SaveToDB" targetRef="Gateway_Merge" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Gateway_Merge" targetRef="Task_StreamResponse" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Task_StreamResponse" targetRef="Task_RenderUI" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Task_RenderUI" targetRef="EndEvent_1" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_ScienceNet">
+    <bpmndi:BPMNPlane id="BPMNPlane_ScienceNet" bpmnElement="Collaboration_ScienceNet">
+      <bpmndi:BPMNShape id="Shape_Participant_ScienceNet" bpmnElement="Participant_ScienceNet" isHorizontal="true">
+        <dc:Bounds x="80" y="60" width="1280" height="560" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Frontend" bpmnElement="Lane_Frontend" isHorizontal="true">
+        <dc:Bounds x="110" y="60" width="1250" height="170" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Backend" bpmnElement="Lane_Backend" isHorizontal="true">
+        <dc:Bounds x="110" y="230" width="1250" height="190" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Data" bpmnElement="Lane_Data" isHorizontal="true">
+        <dc:Bounds x="110" y="420" width="1250" height="200" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_StartEvent_1" bpmnElement="StartEvent_1">
+        <dc:Bounds x="160" y="127" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="135" y="170" width="88" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_Task_SendQuery" bpmnElement="Task_SendQuery">
+        <dc:Bounds x="250" y="105" width="160" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_Gateway_FirstQuery" bpmnElement="Gateway_FirstQuery" isMarkerVisible="true">
+        <dc:Bounds x="305" y="300" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="200" y="305" width="98" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_Task_QueryDB" bpmnElement="Task_QueryDB">
+        <dc:Bounds x="410" y="480" width="160" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_Gateway_FoundInDB" bpmnElement="Gateway_FoundInDB" isMarkerVisible="true">
+        <dc:Bounds x="615" y="300" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="598" y="262" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_Task_FetchNASA" bpmnElement="Task_FetchNASA">
+        <dc:Bounds x="680" y="480" width="160" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_Task_SaveToDB" bpmnElement="Task_SaveToDB">
+        <dc:Bounds x="890" y="480" width="160" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_Gateway_Merge" bpmnElement="Gateway_Merge" isMarkerVisible="true">
+        <dc:Bounds x="945" y="300" width="50" height="50" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_Task_StreamResponse" bpmnElement="Task_StreamResponse">
+        <dc:Bounds x="1060" y="285" width="165" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_Task_RenderUI" bpmnElement="Task_RenderUI">
+        <dc:Bounds x="1060" y="105" width="165" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_EndEvent_1" bpmnElement="EndEvent_1">
+        <dc:Bounds x="1280" y="127" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1256" y="170" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Edge_Flow_1" bpmnElement="Flow_1">
+        <di:waypoint x="196" y="145" />
+        <di:waypoint x="250" y="145" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_2" bpmnElement="Flow_2">
+        <di:waypoint x="330" y="185" />
+        <di:waypoint x="330" y="300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_FirstNo" bpmnElement="Flow_FirstNo">
+        <di:waypoint x="355" y="325" />
+        <di:waypoint x="490" y="325" />
+        <di:waypoint x="490" y="480" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="380" y="295" width="100" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_FirstYes" bpmnElement="Flow_FirstYes">
+        <di:waypoint x="330" y="350" />
+        <di:waypoint x="330" y="590" />
+        <di:waypoint x="760" y="590" />
+        <di:waypoint x="760" y="560" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="450" y="572" width="120" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_3" bpmnElement="Flow_3">
+        <di:waypoint x="570" y="520" />
+        <di:waypoint x="640" y="520" />
+        <di:waypoint x="640" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_FoundYes" bpmnElement="Flow_FoundYes">
+        <di:waypoint x="665" y="325" />
+        <di:waypoint x="945" y="325" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="770" y="306" width="65" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_FoundNo" bpmnElement="Flow_FoundNo">
+        <di:waypoint x="640" y="350" />
+        <di:waypoint x="640" y="450" />
+        <di:waypoint x="760" y="450" />
+        <di:waypoint x="760" y="480" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="655" y="432" width="90" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_4" bpmnElement="Flow_4">
+        <di:waypoint x="840" y="520" />
+        <di:waypoint x="890" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_5" bpmnElement="Flow_5">
+        <di:waypoint x="970" y="480" />
+        <di:waypoint x="970" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_6" bpmnElement="Flow_6">
+        <di:waypoint x="995" y="325" />
+        <di:waypoint x="1060" y="325" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_7" bpmnElement="Flow_7">
+        <di:waypoint x="1142" y="285" />
+        <di:waypoint x="1142" y="185" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_8" bpmnElement="Flow_8">
+        <di:waypoint x="1225" y="145" />
+        <di:waypoint x="1280" y="145" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

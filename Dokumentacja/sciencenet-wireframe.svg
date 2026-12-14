@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="840" viewBox="0 0 1440 840" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="1440" height="840" fill="#f8fafc" />
+
+  <!-- Board Header -->
+  <text x="40" y="42" font-size="24" font-weight="700" fill="#0f172a">ScienceNet — Wireframe / Makieta widoków (SPA + CRUD + Streaming + Lazy Loading)</text>
+  <text x="40" y="68" font-size="13" fill="#64748b">Gotowe do wrzucenia na tablicę Miro lub odwzorowania w Miro Wireframe Library</text>
+
+  <!-- ==================== FRAME 1: WYSZUKIWARKA + LISTA ==================== -->
+  <g transform="translate(40, 95)">
+    <text x="0" y="-10" font-size="15" font-weight="700" fill="#1e293b">1. Widok główny — Wyszukiwarka i strumieniowe wyniki (SPA)</text>
+    <rect x="0" y="0" width="440" height="690" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
+
+    <!-- Browser bar -->
+    <rect x="0" y="0" width="440" height="34" rx="12" fill="#e2e8f0" />
+    <circle cx="18" cy="17" r="5" fill="#94a3b8" />
+    <circle cx="34" cy="17" r="5" fill="#94a3b8" />
+    <circle cx="50" cy="17" r="5" fill="#94a3b8" />
+    <rect x="75" y="7" width="290" height="20" rx="6" fill="#ffffff" />
+    <text x="88" y="21" font-size="11" fill="#64748b">localhost:3000 — ScienceNet SPA</text>
+
+    <!-- Navbar -->
+    <rect x="0" y="34" width="440" height="48" fill="#0f172a" />
+    <text x="18" y="63" font-size="16" font-weight="700" fill="#ffffff">ScienceNet</text>
+    <rect x="145" y="45" width="90" height="26" rx="6" fill="#2563eb" />
+    <text x="155" y="62" font-size="11" font-weight="600" fill="#ffffff">Wyszukiwarka</text>
+    <text x="250" y="62" font-size="11" fill="#cbd5e1">Moja baza</text>
+    <rect x="330" y="45" width="94" height="26" rx="6" fill="#10b981" />
+    <text x="342" y="62" font-size="11" font-weight="600" fill="#ffffff">+ Dodaj wpis</text>
+
+    <!-- Search Bar -->
+    <rect x="18" y="98" width="318" height="38" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" />
+    <text x="32" y="122" font-size="13" fill="#475569">Szukaj w NASA / Bazie (np. mars, apollo)...</text>
+    <rect x="344" y="98" width="78" height="38" rx="8" fill="#2563eb" />
+    <text x="363" y="122" font-size="13" font-weight="600" fill="#ffffff">Szukaj</text>
+
+    <!-- Status Badges -->
+    <rect x="18" y="148" width="155" height="24" rx="12" fill="#dcfce7" stroke="#16a34a" />
+    <text x="30" y="164" font-size="11" font-weight="600" fill="#166534">Źródło: Baza danych</text>
+    <rect x="182" y="148" width="142" height="24" rx="12" fill="#dbeafe" stroke="#2563eb" />
+    <text x="194" y="164" font-size="11" font-weight="600" fill="#1e40af">Stream: 3 / 12 zdjęć</text>
+
+    <!-- Card 1 (loaded) -->
+    <rect x="18" y="186" width="194" height="210" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+    <rect x="26" y="194" width="178" height="105" rx="6" fill="#e2e8f0" />
+    <line x1="26" y1="194" x2="204" y2="299" stroke="#94a3b8" stroke-width="1" />
+    <line x1="204" y1="194" x2="26" y2="299" stroke="#94a3b8" stroke-width="1" />
+    <text x="72" y="250" font-size="11" font-weight="600" fill="#475569">[Zdjęcie #1]</text>
+    <text x="28" y="320" font-size="12" font-weight="700" fill="#0f172a">Mars Rover Curiosity</text>
+    <text x="28" y="338" font-size="10" fill="#64748b">NASA API • 2024-05-12</text>
+    <rect x="28" y="354" width="52" height="24" rx="4" fill="#f1f5f9" stroke="#94a3b8" />
+    <text x="38" y="370" font-size="10" fill="#0f172a">Edytuj</text>
+    <rect x="86" y="354" width="52" height="24" rx="4" fill="#fee2e2" stroke="#ef4444" />
+    <text x="98" y="370" font-size="10" fill="#b91c1c">Usuń</text>
+
+    <!-- Card 2 (loaded) -->
+    <rect x="228" y="186" width="194" height="210" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+    <rect x="236" y="194" width="178" height="105" rx="6" fill="#e2e8f0" />
+    <line x1="236" y1="194" x2="414" y2="299" stroke="#94a3b8" stroke-width="1" />
+    <line x1="414" y1="194" x2="236" y2="299" stroke="#94a3b8" stroke-width="1" />
+    <text x="282" y="250" font-size="11" font-weight="600" fill="#475569">[Zdjęcie #2]</text>
+    <text x="238" y="320" font-size="12" font-weight="700" fill="#0f172a">Jezero Crater View</text>
+    <text x="238" y="338" font-size="10" fill="#64748b">NASA API • 2024-03-04</text>
+    <rect x="238" y="354" width="52" height="24" rx="4" fill="#f1f5f9" stroke="#94a3b8" />
+    <text x="248" y="370" font-size="10" fill="#0f172a">Edytuj</text>
+    <rect x="296" y="354" width="52" height="24" rx="4" fill="#fee2e2" stroke="#ef4444" />
+    <text x="308" y="370" font-size="10" fill="#b91c1c">Usuń</text>
+
+    <!-- Card 3 (streaming / async loading) -->
+    <rect x="18" y="410" width="194" height="205" rx="8" fill="#ffffff" stroke="#60a5fa" stroke-width="1.5" stroke-dasharray="5,3" />
+    <rect x="26" y="418" width="178" height="105" rx="6" fill="#eff6ff" />
+    <text x="46" y="468" font-size="11" font-weight="600" fill="#2563eb">Ładowanie async...</text>
+    <text x="64" y="486" font-size="10" fill="#64748b">(pojedynczy stream)</text>
+    <rect x="28" y="536" width="140" height="12" rx="4" fill="#e2e8f0" />
+    <rect x="28" y="556" width="100" height="10" rx="4" fill="#f1f5f9" />
+
+    <!-- Card 4 (lazy load placeholder) -->
+    <rect x="228" y="410" width="194" height="205" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="5,3" />
+    <rect x="236" y="418" width="178" height="105" rx="6" fill="#f1f5f9" />
+    <text x="264" y="468" font-size="11" font-weight="600" fill="#64748b">Lazy Loading</text>
+    <text x="255" y="486" font-size="10" fill="#94a3b8">(czeka na scroll)</text>
+    <rect x="238" y="536" width="140" height="12" rx="4" fill="#e2e8f0" />
+
+    <!-- Bottom bar -->
+    <rect x="18" y="632" width="404" height="38" rx="8" fill="#f1f5f9" stroke="#cbd5e1" />
+    <text x="112" y="656" font-size="12" fill="#475569">↓ IntersectionObserver — doczytaj kolejne</text>
+  </g>
+
+  <!-- ==================== FRAME 2: SZCZEGÓŁY WPISU ==================== -->
+  <g transform="translate(510, 95)">
+    <text x="0" y="-10" font-size="15" font-weight="700" fill="#1e293b">2. Podgląd szczegółów wpisu (Modal / Widok SPA)</text>
+    <rect x="0" y="0" width="420" height="690" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
+
+    <rect x="0" y="0" width="420" height="48" rx="12" fill="#0f172a" />
+    <text x="18" y="29" font-size="14" font-weight="700" fill="#ffffff">← Powrót do listy</text>
+    <text x="320" y="29" font-size="12" fill="#94a3b8">ID: #42</text>
+
+    <!-- Big image -->
+    <rect x="20" y="68" width="380" height="220" rx="8" fill="#e2e8f0" stroke="#94a3b8" />
+    <line x1="20" y1="68" x2="400" y2="288" stroke="#94a3b8" stroke-width="1" />
+    <line x1="400" y1="68" x2="20" y2="288" stroke="#94a3b8" stroke-width="1" />
+    <text x="145" y="182" font-size="13" font-weight="600" fill="#475569">[Pełne zdjęcie NASA]</text>
+
+    <!-- Metadata -->
+    <text x="20" y="320" font-size="18" font-weight="700" fill="#0f172a">Mars Rover Curiosity Panorama</text>
+    <rect x="20" y="334" width="110" height="22" rx="11" fill="#dbeafe" />
+    <text x="32" y="349" font-size="11" font-weight="600" fill="#1e40af">nasa_id: PIA19808</text>
+    <rect x="138" y="334" width="120" height="22" rx="11" fill="#dcfce7" />
+    <text x="150" y="349" font-size="11" font-weight="600" fill="#166534">source: nasa_api</text>
+
+    <!-- Description lines -->
+    <text x="20" y="384" font-size="12" font-weight="700" fill="#334155">Opis naukowy:</text>
+    <rect x="20" y="396" width="380" height="10" rx="4" fill="#cbd5e1" />
+    <rect x="20" y="416" width="360" height="10" rx="4" fill="#cbd5e1" />
+    <rect x="20" y="436" width="370" height="10" rx="4" fill="#cbd5e1" />
+    <rect x="20" y="456" width="290" height="10" rx="4" fill="#cbd5e1" />
+
+    <!-- CRUD Metadata box -->
+    <rect x="20" y="490" width="380" height="85" rx="8" fill="#f8fafc" stroke="#cbd5e1" />
+    <text x="34" y="514" font-size="12" fill="#475569">Tag wyszukiwania: mars</text>
+    <text x="34" y="536" font-size="12" fill="#475569">Data utworzenia: 2024-05-12</text>
+    <text x="34" y="558" font-size="12" fill="#475569">Zapisano w bazie: Tak (lokalny cache)</text>
+
+    <!-- Action buttons -->
+    <rect x="20" y="610" width="180" height="44" rx="8" fill="#2563eb" />
+    <text x="68" y="637" font-size="13" font-weight="600" fill="#ffffff">Edytuj wpis</text>
+    <rect x="220" y="610" width="180" height="44" rx="8" fill="#ef4444" />
+    <text x="274" y="637" font-size="13" font-weight="600" fill="#ffffff">Usuń wpis</text>
+  </g>
+
+  <!-- ==================== FRAME 3: FORMULARZ CRUD ==================== -->
+  <g transform="translate(960, 95)">
+    <text x="0" y="-10" font-size="15" font-weight="700" fill="#1e293b">3. Formularz Dodaj / Edytuj wpis (CRUD)</text>
+    <rect x="0" y="0" width="440" height="690" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
+
+    <rect x="0" y="0" width="440" height="52" rx="12" fill="#0f172a" />
+    <text x="20" y="32" font-size="16" font-weight="700" fill="#ffffff">Dodaj / Edytuj zasób ScienceNet</text>
+    <text x="410" y="32" font-size="16" fill="#94a3b8">✕</text>
+
+    <!-- Field: Title -->
+    <text x="24" y="88" font-size="12" font-weight="700" fill="#334155">Tytuł wpisu *</text>
+    <rect x="24" y="98" width="392" height="40" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
+    <text x="38" y="123" font-size="12" fill="#64748b">np. Mgławica Oriona — obserwacje teleskopowe</text>
+
+    <!-- Field: Description -->
+    <text x="24" y="166" font-size="12" font-weight="700" fill="#334155">Opis</text>
+    <rect x="24" y="176" width="392" height="110" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
+    <text x="38" y="202" font-size="12" fill="#64748b">Szczegółowy opis obiektu lub notatka badawcza...</text>
+
+    <!-- Field: Image URL -->
+    <text x="24" y="316" font-size="12" font-weight="700" fill="#334155">URL zdjęcia</text>
+    <rect x="24" y="326" width="392" height="40" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
+    <text x="38" y="351" font-size="12" fill="#64748b">https://images-assets.nasa.gov/image/.../thumb.jpg</text>
+
+    <!-- Field: Tag -->
+    <text x="24" y="394" font-size="12" font-weight="700" fill="#334155">Tag / Fraza wyszukiwania</text>
+    <rect x="24" y="404" width="392" height="40" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
+    <text x="38" y="429" font-size="12" fill="#64748b">np. nebula, mars, apollo</text>
+
+    <!-- Live Image Preview box -->
+    <text x="24" y="474" font-size="12" font-weight="700" fill="#334155">Podgląd miniatury</text>
+    <rect x="24" y="484" width="392" height="96" rx="8" fill="#f1f5f9" stroke="#cbd5e1" stroke-dasharray="5,3" />
+    <text x="150" y="537" font-size="12" fill="#64748b">[Podgląd obrazu z URL]</text>
+
+    <!-- Buttons -->
+    <rect x="24" y="612" width="186" height="44" rx="8" fill="#f1f5f9" stroke="#94a3b8" />
+    <text x="92" y="639" font-size="13" font-weight="600" fill="#334155">Anuluj</text>
+    <rect x="230" y="612" width="186" height="44" rx="8" fill="#10b981" />
+    <text x="272" y="639" font-size="13" font-weight="600" fill="#ffffff">Zapisz w bazie</text>
+  </g>
+</svg>
