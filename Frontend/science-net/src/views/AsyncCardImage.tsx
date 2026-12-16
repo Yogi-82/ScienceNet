@@ -1,0 +1,85 @@
+"use client";
+
+import { useState } from "react";
+
+interface AsyncCardImageProps {
+  src: string | null;
+  alt: string;
+  aspectClassName?: string;
+}
+
+interface InnerImageProps {
+  src: string;
+  alt: string;
+  aspectClassName: string;
+}
+
+function ImageFallback({ aspectClassName }: { aspectClassName: string }) {
+  return (
+    <div
+      className={`${aspectClassName} flex w-full flex-col items-center justify-center gap-2 bg-slate-900/90 px-4 text-center text-slate-400`}
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        className="h-8 w-8 text-cyan-400/60"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"
+        />
+      </svg>
+      <span className="text-xs font-medium tracking-wide">
+        Brak podglądu obrazu
+      </span>
+    </div>
+  );
+}
+
+function LoadedImageFrame({ src, alt, aspectClassName }: InnerImageProps) {
+  const [status, setStatus] = useState<"loading" | "loaded" | "error">("loading");
+
+  if (status === "error") {
+    return <ImageFallback aspectClassName={aspectClassName} />;
+  }
+
+  return (
+    <div className={`${aspectClassName} relative w-full overflow-hidden bg-slate-900`}>
+      {status === "loading" && (
+        <div
+          data-testid="item-card-skeleton"
+          className="absolute inset-0 animate-pulse bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950"
+        />
+      )}
+      {/* Native <img> is used intentionally to stream raw bytes from the backend image endpoint with browser-native lazy loading. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        data-testid="item-card-image"
+        src={src}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setStatus("loaded")}
+        onError={() => setStatus("error")}
+        className={`h-full w-full object-cover transition-opacity duration-300 ${
+          status === "loaded" ? "opacity-100" : "opacity-0"
+        }`}
+      />
+    </div>
+  );
+}
+
+export function AsyncCardImage({
+  src,
+  alt,
+  aspectClassName = "aspect-[16/10]",
+}: AsyncCardImageProps) {
+  if (!src) {
+    return <ImageFallback aspectClassName={aspectClassName} />;
+  }
+  return <LoadedImageFrame key={src} src={src} alt={alt} aspectClassName={aspectClassName} />;
+}

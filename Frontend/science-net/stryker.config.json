@@ -1,0 +1,36 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker/master/packages/core/schema/stryker-core.json",
+  "packageManager": "npm",
+  "testRunner": "vitest",
+  "plugins": [
+    "@stryker-mutator/vitest-runner"
+  ],
+  "vitest": {
+    "configFile": "vitest.config.mts"
+  },
+  "mutate": [
+    "src/**/*.{ts,tsx}",
+    "!src/__tests__/**",
+    "!**/*.d.ts"
+  ],
+  "ignorePatterns": [
+    "node_modules",
+    ".next",
+    "out",
+    "coverage",
+    ".stryker-tmp",
+    "reports"
+  ],
+  "reporters": [
+    "progress",
+    "clear-text"
+  ],
+  "coverageAnalysis": "perTest",
+  "concurrency": 4,
+  "timeoutMS": 15000,
+  "thresholds": {
+    "high": 100,
+    "low": 100,
+    "break": 100
+  }
+}
