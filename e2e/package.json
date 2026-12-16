@@ -1,0 +1,17 @@
+{
+  "name": "sciencenet-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright headed E2E test suite and mutation testing tooling for ScienceNet",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:list": "playwright test --list",
+    "typecheck": "tsc --noEmit",
+    "mutate:backend": "python scripts/run_backend_mutation_tests.py"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.3"
+  }
+}
