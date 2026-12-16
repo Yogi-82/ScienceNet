@@ -1,0 +1,34 @@
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Databases & environment secrets
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.local
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+
+# Testing & Mutation artifacts
+.stryker-tmp/
+reports/
+playwright-report/
+test-results/
+blob-report/
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
