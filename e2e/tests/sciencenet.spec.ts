@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { BackendClient } from '../helpers/backendClient';
 import { ScienceNetPage } from '../helpers/scienceNetPage';
-import { TEST_IDS, TestConfig, UI_LABELS } from '../helpers/testConfig';
+import { SUGGESTED_UI_DEFAULTS, TEST_IDS, TestConfig, UI_LABELS } from '../helpers/testConfig';
 
 declare global {
   interface Window {
@@ -392,5 +392,71 @@ test.describe.serial('ScienceNet End-to-End Suite (Headed)', () => {
     await expect(app.originBadge).toContainText(UI_LABELS.originDatabase);
     await expect(app.itemCards.first()).toBeVisible({ timeout: 20_000 });
     expect(await page.evaluate(() => window.__spaMarker)).toBe(expectedMarker);
+  });
+
+  test('Scenario 6: Suggested articles, topic chips, and return-to-suggested work smoothly in SPA without reload', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(90_000);
+
+    const app = new ScienceNetPage(page);
+    const backend = new BackendClient(request, config.backendUrl);
+    const pageErrors: string[] = [];
+    const anyValidOriginPattern = new RegExp(
+      `${UI_LABELS.originNasaApi}|${UI_LABELS.originDatabase}`
+    );
+
+    page.on('pageerror', (error) => {
+      pageErrors.push(error.message);
+    });
+
+    // Reset DB after Scenarios 1-5 to verify the fresh empty-home suggested articles view
+    await backend.clearAllItems();
+    expect(await backend.countItems()).toBe(0);
+
+    await app.goto();
+    await app.waitForSuggestedArticlesView(
+      SUGGESTED_UI_DEFAULTS.articleCardCount,
+      SUGGESTED_UI_DEFAULTS.topicChipCount
+    );
+
+    // Inject SPA marker on window to ensure zero full document reloads across all interactions
+    const expectedMarker = 'sciencenet-spa-suggested-marker';
+    await page.evaluate((marker) => {
+      window.__spaMarker = marker;
+    }, expectedMarker);
+
+    // Clicking a suggested article card triggers search and streams real cards without page reload
+    await app.clickSuggestedArticle(0);
+    await expect(app.suggestedArticlesSection).toBeHidden({ timeout: 15_000 });
+    await expect(app.originBadge).toBeVisible({ timeout: 30_000 });
+    await expect(app.originBadge).toContainText(anyValidOriginPattern);
+    await expect(app.itemCards.first()).toBeVisible({ timeout: 30_000 });
+    await app.waitForStreamToSettle();
+    expect(await app.itemCards.count()).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.__spaMarker)).toBe(expectedMarker);
+
+    // Clicking btn-show-suggested brings back suggested-articles-section smoothly in SPA without reload
+    await app.showSuggestedArticles();
+    await expect(app.suggestedArticleCards).toHaveCount(SUGGESTED_UI_DEFAULTS.articleCardCount);
+    expect(await page.evaluate(() => window.__spaMarker)).toBe(expectedMarker);
+
+    // Clicking a fresh topic chip (Saturn) triggers search and streams real cards without page reload
+    await app.clickTopicChip('Saturn');
+    await expect(app.suggestedArticlesSection).toBeHidden({ timeout: 15_000 });
+    await expect(app.originBadge).toBeVisible({ timeout: 30_000 });
+    await expect(app.originBadge).toContainText(anyValidOriginPattern);
+    await expect(app.itemCards.first()).toBeVisible({ timeout: 30_000 });
+    await app.waitForStreamToSettle();
+    expect(await app.itemCards.count()).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.__spaMarker)).toBe(expectedMarker);
+
+    // Returning to suggested articles after topic chip search also preserves SPA document state
+    await app.showSuggestedArticles();
+    await expect(app.suggestedArticleCards).toHaveCount(SUGGESTED_UI_DEFAULTS.articleCardCount);
+    expect(await page.evaluate(() => window.__spaMarker)).toBe(expectedMarker);
+
+    expect(pageErrors).toEqual([]);
   });
 });

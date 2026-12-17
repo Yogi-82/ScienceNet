@@ -25,6 +25,10 @@ export const TEST_IDS = {
   confirmDeleteModal: 'confirm-delete-modal',
   btnConfirmDelete: 'btn-confirm-delete',
   btnCancelDelete: 'btn-cancel-delete',
+  suggestedArticlesSection: 'suggested-articles-section',
+  suggestedArticleCard: 'suggested-article-card',
+  topicChip: 'topic-chip',
+  btnShowSuggested: 'btn-show-suggested',
 } as const;
 
 export const UI_LABELS = {
@@ -33,6 +37,12 @@ export const UI_LABELS = {
   translateToPl: 'Przetłumacz na PL',
   showOriginal: 'Pokaż oryginał',
   translationBadgePl: 'PL',
+} as const;
+
+export const SUGGESTED_UI_DEFAULTS = {
+  articleCardCount: 6,
+  topicChipCount: 6,
+  topicChipLabels: ['Mars', 'Apollo 11', 'Hubble', 'James Webb', 'Saturn', 'Mgławice'],
 } as const;
 
 export class TestConfig {

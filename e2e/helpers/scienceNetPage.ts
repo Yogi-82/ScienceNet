@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { TEST_IDS } from './testConfig';
+import { SUGGESTED_UI_DEFAULTS, TEST_IDS } from './testConfig';
 
 export interface ItemFormPayload {
   title: string;
@@ -16,6 +16,11 @@ export class ScienceNetPage {
   public readonly searchInput: Locator;
   public readonly btnSearchSubmit: Locator;
   public readonly originBadge: Locator;
+
+  public readonly suggestedArticlesSection: Locator;
+  public readonly suggestedArticleCards: Locator;
+  public readonly topicChips: Locator;
+  public readonly btnShowSuggested: Locator;
 
   public readonly itemCards: Locator;
   public readonly itemCardImages: Locator;
@@ -45,6 +50,11 @@ export class ScienceNetPage {
     this.searchInput = page.getByTestId(TEST_IDS.searchInput);
     this.btnSearchSubmit = page.getByTestId(TEST_IDS.btnSearchSubmit);
     this.originBadge = page.getByTestId(TEST_IDS.originBadge);
+
+    this.suggestedArticlesSection = page.getByTestId(TEST_IDS.suggestedArticlesSection);
+    this.suggestedArticleCards = page.getByTestId(TEST_IDS.suggestedArticleCard);
+    this.topicChips = page.getByTestId(TEST_IDS.topicChip);
+    this.btnShowSuggested = page.getByTestId(TEST_IDS.btnShowSuggested);
 
     this.itemCards = page.getByTestId(TEST_IDS.itemCard);
     this.itemCardImages = page.getByTestId(TEST_IDS.itemCardImage);
@@ -80,6 +90,58 @@ export class ScienceNetPage {
   public async submitSearch(query: string): Promise<void> {
     await this.searchInput.fill(query);
     await this.btnSearchSubmit.click();
+  }
+
+  public getSuggestedArticleCard(index: number): Locator {
+    return this.suggestedArticleCards.nth(index);
+  }
+
+  public getTopicChipByLabel(label: string): Locator {
+    return this.topicChips.filter({ hasText: label }).first();
+  }
+
+  public async waitForSuggestedArticlesView(
+    expectedCards: number = SUGGESTED_UI_DEFAULTS.articleCardCount,
+    expectedChips: number = SUGGESTED_UI_DEFAULTS.topicChipCount
+  ): Promise<void> {
+    await expect(this.suggestedArticlesSection).toBeVisible();
+    await expect(this.suggestedArticleCards).toHaveCount(expectedCards);
+    await expect(this.topicChips).toHaveCount(expectedChips);
+  }
+
+  public async clickSuggestedArticle(index = 0): Promise<void> {
+    const card = this.getSuggestedArticleCard(index);
+    await expect(card).toBeVisible();
+    await card.click();
+  }
+
+  public async clickTopicChip(label: string): Promise<void> {
+    const chip = this.getTopicChipByLabel(label);
+    await expect(chip).toBeVisible();
+    await chip.click();
+  }
+
+  public async showSuggestedArticles(): Promise<void> {
+    await expect(this.btnShowSuggested).toBeVisible();
+    await this.btnShowSuggested.click();
+    await expect(this.suggestedArticlesSection).toBeVisible();
+  }
+
+  public async waitForStreamToSettle(timeout = 25_000): Promise<void> {
+    await this.page
+      .waitForFunction(
+        (progressTestId) => {
+          const el = document.querySelector(`[data-testid="${progressTestId}"]`);
+          if (!el) return true;
+          const text = el.textContent ?? '';
+          return /zakończ|gotowe|100%|pobrano|załadowano/i.test(text);
+        },
+        TEST_IDS.streamProgress,
+        { timeout }
+      )
+      .catch(() => {
+        // Stream progress may stay mounted or auto-hide depending on stream timing
+      });
   }
 
   public getCardByTitle(title: string): Locator {
