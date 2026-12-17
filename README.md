@@ -7,7 +7,8 @@ Portal naukowy (SPA) w architekturze **MVC + Singleton** wykorzystujący **FastA
 - **Wyszukiwanie Cache-Aside (DB ↔ NASA API):**
   - Pierwsze odpytanie (pusta baza) pobiera dane z darmowego **NASA Image and Video Library API** i zapisuje je w lokalnej bazie SQLite.
   - Każde kolejne wyszukiwanie zaczyna od lokalnej bazy danych (`Źródło: Baza danych`) i odpytuje NASA API (`Źródło: NASA API`) tylko wtedy, gdy brak pasujących wyników.
-- **Pełny CRUD:** tworzenie, odczyt, edycja i usuwanie zasobów naukowych (`/api/items`) z pełnym interfejsem SPA.
+- **Pełny CRUD w jednym widoku SPA:** tworzenie, odczyt, edycja i usuwanie zasobów naukowych (`/api/items`) w jednym spójnym interfejsie bez zbędnych zakładek.
+- **Tłumaczenie artykułów na język polski:** endpoint `POST /api/items/{id}/translate` (z zapisem tłumaczenia `title_pl` / `description_pl` w bazie danych i automatycznym unieważnianiem przy edycji) oraz przycisk `Przetłumacz na PL` / `Pokaż oryginał` z badge’em `PL` na kartach i w podglądzie szczegółów.
 - **Strumieniowanie zdjęć (pojedynczo, asynchronicznie):** endpoint NDJSON (`GET /api/search/stream`) + proxy strumieniujące bajty obrazów (`GET /api/images/stream/{item_id}`) + niezależne komponenty zdjęć ze szkieletami ładowania.
 - **Lazy Loading & SPA:** natywne `loading="lazy"` + `IntersectionObserver` (progresywne doczytywanie kart) oraz nawigacja po stronie klienta bez przeładowań strony.
 

@@ -11,14 +11,11 @@ export interface ItemFormPayload {
 export class ScienceNetPage {
   public readonly page: Page;
 
-  public readonly navTabSearch: Locator;
-  public readonly navTabDatabase: Locator;
   public readonly btnOpenCreate: Locator;
 
   public readonly searchInput: Locator;
   public readonly btnSearchSubmit: Locator;
   public readonly originBadge: Locator;
-  public readonly streamProgress: Locator;
 
   public readonly itemCards: Locator;
   public readonly itemCardImages: Locator;
@@ -26,6 +23,7 @@ export class ScienceNetPage {
 
   public readonly detailModal: Locator;
   public readonly btnCloseDetail: Locator;
+  public readonly btnDetailTranslate: Locator;
 
   public readonly itemFormModal: Locator;
   public readonly inputTitle: Locator;
@@ -42,14 +40,11 @@ export class ScienceNetPage {
   public constructor(page: Page) {
     this.page = page;
 
-    this.navTabSearch = page.getByTestId(TEST_IDS.navTabSearch);
-    this.navTabDatabase = page.getByTestId(TEST_IDS.navTabDatabase);
     this.btnOpenCreate = page.getByTestId(TEST_IDS.btnOpenCreate);
 
     this.searchInput = page.getByTestId(TEST_IDS.searchInput);
     this.btnSearchSubmit = page.getByTestId(TEST_IDS.btnSearchSubmit);
     this.originBadge = page.getByTestId(TEST_IDS.originBadge);
-    this.streamProgress = page.getByTestId(TEST_IDS.streamProgress);
 
     this.itemCards = page.getByTestId(TEST_IDS.itemCard);
     this.itemCardImages = page.getByTestId(TEST_IDS.itemCardImage);
@@ -57,6 +52,7 @@ export class ScienceNetPage {
 
     this.detailModal = page.getByTestId(TEST_IDS.detailModal);
     this.btnCloseDetail = page.getByTestId(TEST_IDS.btnCloseDetail);
+    this.btnDetailTranslate = page.getByTestId(TEST_IDS.btnDetailTranslate);
 
     this.itemFormModal = page.getByTestId(TEST_IDS.itemFormModal);
     this.inputTitle = page.getByTestId(TEST_IDS.inputTitle);
@@ -71,19 +67,14 @@ export class ScienceNetPage {
     this.btnCancelDelete = page.getByTestId(TEST_IDS.btnCancelDelete);
   }
 
-  public async goto(): Promise<void> {
-    await this.page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(this.navTabSearch).toBeVisible();
-    await expect(this.navTabDatabase).toBeVisible();
-  }
-
-  public async openSearchTab(): Promise<void> {
-    await this.navTabSearch.click();
+  public async waitForUnifiedView(): Promise<void> {
+    await expect(this.btnOpenCreate).toBeVisible();
     await expect(this.searchInput).toBeVisible();
   }
 
-  public async openDatabaseTab(): Promise<void> {
-    await this.navTabDatabase.click();
+  public async goto(): Promise<void> {
+    await this.page.goto('/', { waitUntil: 'domcontentloaded' });
+    await this.waitForUnifiedView();
   }
 
   public async submitSearch(query: string): Promise<void> {
@@ -93,6 +84,38 @@ export class ScienceNetPage {
 
   public getCardByTitle(title: string): Locator {
     return this.itemCards.filter({ hasText: title });
+  }
+
+  public getCardTranslateButton(card: Locator): Locator {
+    return card.getByTestId(TEST_IDS.btnItemTranslate);
+  }
+
+  public getCardTranslationBadge(card: Locator): Locator {
+    return card.getByTestId(TEST_IDS.translationBadge);
+  }
+
+  public getDetailTranslationBadge(): Locator {
+    return this.detailModal.getByTestId(TEST_IDS.translationBadge);
+  }
+
+  public async extractContentText(container: Locator): Promise<string> {
+    return container.evaluate((el, badgeTestId) => {
+      const clone = el.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll(`button, [data-testid="${badgeTestId}"]`).forEach((node) => {
+        node.remove();
+      });
+      const walker = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT);
+      const parts: string[] = [];
+      let current = walker.nextNode();
+      while (current !== null) {
+        const value = (current.textContent ?? '').trim();
+        if (value.length > 0) {
+          parts.push(value);
+        }
+        current = walker.nextNode();
+      }
+      return parts.join(' ').replace(/\s+/g, ' ').trim();
+    }, TEST_IDS.translationBadge);
   }
 
   public async revealCardByTitle(title: string): Promise<Locator> {

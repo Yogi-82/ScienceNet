@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
+import { TestConfig } from './helpers/testConfig';
 
-const FRONTEND_URL = process.env.FRONTEND_URL ?? 'http://localhost:3000';
+const { frontendUrl } = TestConfig.getInstance();
 
 export default defineConfig({
   testDir: './tests',
@@ -17,7 +18,7 @@ export default defineConfig({
     ['html', { open: 'never' }],
   ],
   use: {
-    baseURL: FRONTEND_URL,
+    baseURL: frontendUrl,
     headless: false,
     viewport: { width: 1440, height: 900 },
     actionTimeout: 15_000,

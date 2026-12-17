@@ -1,6 +1,4 @@
 export const TEST_IDS = {
-  navTabSearch: 'nav-tab-search',
-  navTabDatabase: 'nav-tab-database',
   btnOpenCreate: 'btn-open-create',
   searchInput: 'search-input',
   btnSearchSubmit: 'btn-search-submit',
@@ -11,9 +9,12 @@ export const TEST_IDS = {
   btnItemDetails: 'btn-item-details',
   btnItemEdit: 'btn-item-edit',
   btnItemDelete: 'btn-item-delete',
+  btnItemTranslate: 'btn-item-translate',
   lazyLoadSentinel: 'lazy-load-sentinel',
   detailModal: 'detail-modal',
   btnCloseDetail: 'btn-close-detail',
+  btnDetailTranslate: 'btn-detail-translate',
+  translationBadge: 'translation-badge',
   itemFormModal: 'item-form-modal',
   inputTitle: 'input-title',
   inputDescription: 'input-description',
@@ -29,8 +30,9 @@ export const TEST_IDS = {
 export const UI_LABELS = {
   originNasaApi: 'Źródło: NASA API',
   originDatabase: 'Źródło: Baza danych',
-  tabSearch: 'Wyszukiwarka',
-  tabDatabase: 'Moja baza',
+  translateToPl: 'Przetłumacz na PL',
+  showOriginal: 'Pokaż oryginał',
+  translationBadgePl: 'PL',
 } as const;
 
 export class TestConfig {

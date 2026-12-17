@@ -25,7 +25,6 @@ test.describe.serial('ScienceNet End-to-End Suite (Headed)', () => {
   }) => {
     const app = new ScienceNetPage(page);
     await app.goto();
-    await app.openSearchTab();
 
     await app.submitSearch(config.searchQuery);
 
@@ -36,7 +35,7 @@ test.describe.serial('ScienceNet End-to-End Suite (Headed)', () => {
     // Wait for streamed cards to arrive
     await expect(app.itemCards.first()).toBeVisible({ timeout: 30_000 });
 
-    // Wait until streaming settles (either progress finishes or card count stabilizes)
+    // Wait until streaming settles (either progress finishes or unmounts)
     await page
       .waitForFunction(
         (progressTestId) => {
@@ -86,7 +85,6 @@ test.describe.serial('ScienceNet End-to-End Suite (Headed)', () => {
   }) => {
     const app = new ScienceNetPage(page);
     await app.goto();
-    await app.openSearchTab();
 
     await app.submitSearch(config.searchQuery);
 
@@ -98,7 +96,145 @@ test.describe.serial('ScienceNet End-to-End Suite (Headed)', () => {
     expect(persistedCount).toBeGreaterThan(0);
   });
 
-  test('Scenario 3: Full CRUD lifecycle (Create, Read Details, Edit + Persistence, Cancel/Confirm Delete)', async ({
+  test('Scenario 3: Polish translation translates NASA card, shows PL badge, and toggles cleanly on card and detail modal', async ({
+    page,
+  }) => {
+    const app = new ScienceNetPage(page);
+    const pageErrors: string[] = [];
+    const failedTranslateResponses: string[] = [];
+
+    page.on('pageerror', (error) => {
+      pageErrors.push(error.message);
+    });
+    page.on('response', (response) => {
+      if (
+        response.request().method() === 'POST' &&
+        /\/api\/items\/[^/]+\/translate\/?$/.test(new URL(response.url()).pathname) &&
+        !response.ok()
+      ) {
+        failedTranslateResponses.push(`${response.status()} ${response.url()}`);
+      }
+    });
+
+    await app.goto();
+    await expect(app.itemCards.first()).toBeVisible({ timeout: 20_000 });
+
+    // Select a NASA card with descriptive English text
+    const visibleCards = await app.itemCards.count();
+    expect(visibleCards).toBeGreaterThan(0);
+
+    let targetIndex = 0;
+    let originalCardText = '';
+    for (let index = 0; index < Math.min(visibleCards, 5); index += 1) {
+      const candidateText = await app.extractContentText(app.itemCards.nth(index));
+      if (index === 0) {
+        originalCardText = candidateText;
+      }
+      if (candidateText.length >= 20) {
+        targetIndex = index;
+        originalCardText = candidateText;
+        break;
+      }
+    }
+
+    const targetCard = app.itemCards.nth(targetIndex);
+    const cardTranslateBtn = app.getCardTranslateButton(targetCard);
+    const cardTranslationBadge = app.getCardTranslationBadge(targetCard);
+
+    await expect(cardTranslateBtn).toBeVisible();
+    await expect(cardTranslateBtn).toContainText(UI_LABELS.translateToPl);
+    await expect(cardTranslationBadge).toBeHidden();
+
+    // Trigger Polish translation and verify backend endpoint succeeds and persists Polish fields
+    const translateResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        /\/api\/items\/[^/]+\/translate\/?$/.test(new URL(response.url()).pathname),
+      { timeout: 30_000 }
+    );
+    await cardTranslateBtn.click();
+    const translateResponse = await translateResponsePromise;
+    expect(translateResponse.ok()).toBe(true);
+
+    const translatePayload = (await translateResponse.json()) as Record<string, unknown>;
+    const hasPolishField =
+      (typeof translatePayload.title_pl === 'string' &&
+        translatePayload.title_pl.trim().length > 0) ||
+      (typeof translatePayload.description_pl === 'string' &&
+        translatePayload.description_pl.trim().length > 0);
+    expect(hasPolishField).toBe(true);
+
+    // Verify card displays PL badge, toggle button label, and translated content
+    await expect(cardTranslationBadge).toBeVisible({ timeout: 20_000 });
+    await expect(cardTranslationBadge).toContainText(UI_LABELS.translationBadgePl);
+    await expect(cardTranslateBtn).toContainText(UI_LABELS.showOriginal);
+
+    const translatedCardText = await app.extractContentText(targetCard);
+    expect(translatedCardText.length).toBeGreaterThan(0);
+    expect(translatedCardText).not.toBe(originalCardText);
+
+    // Toggle back to original English text on the card
+    await cardTranslateBtn.click();
+    await expect(cardTranslationBadge).toBeHidden();
+    await expect(cardTranslateBtn).toContainText(UI_LABELS.translateToPl);
+    expect(await app.extractContentText(targetCard)).toBe(originalCardText);
+
+    // Toggle back to Polish translation on the card without error
+    await cardTranslateBtn.click();
+    await expect(cardTranslationBadge).toBeVisible();
+    await expect(cardTranslationBadge).toContainText(UI_LABELS.translationBadgePl);
+    await expect(cardTranslateBtn).toContainText(UI_LABELS.showOriginal);
+    expect(await app.extractContentText(targetCard)).toBe(translatedCardText);
+
+    // Open detail modal and verify translation toggle inside detail-modal
+    await app.openCardDetails(targetCard);
+    await expect(app.btnDetailTranslate).toBeVisible();
+
+    const detailBadge = app.getDetailTranslationBadge();
+    if (await detailBadge.isVisible()) {
+      await expect(detailBadge).toContainText(UI_LABELS.translationBadgePl);
+      await expect(app.btnDetailTranslate).toContainText(UI_LABELS.showOriginal);
+      const detailPolishText = await app.extractContentText(app.detailModal);
+
+      await app.btnDetailTranslate.click();
+      await expect(detailBadge).toBeHidden();
+      await expect(app.btnDetailTranslate).toContainText(UI_LABELS.translateToPl);
+      const detailOriginalText = await app.extractContentText(app.detailModal);
+      expect(detailPolishText).not.toBe(detailOriginalText);
+
+      await app.btnDetailTranslate.click();
+      await expect(detailBadge).toBeVisible();
+      await expect(detailBadge).toContainText(UI_LABELS.translationBadgePl);
+      await expect(app.btnDetailTranslate).toContainText(UI_LABELS.showOriginal);
+      expect(await app.extractContentText(app.detailModal)).toBe(detailPolishText);
+    } else {
+      await expect(app.btnDetailTranslate).toContainText(UI_LABELS.translateToPl);
+      const detailOriginalText = await app.extractContentText(app.detailModal);
+
+      await app.btnDetailTranslate.click();
+      await expect(detailBadge).toBeVisible({ timeout: 20_000 });
+      await expect(detailBadge).toContainText(UI_LABELS.translationBadgePl);
+      await expect(app.btnDetailTranslate).toContainText(UI_LABELS.showOriginal);
+      const detailPolishText = await app.extractContentText(app.detailModal);
+      expect(detailPolishText).not.toBe(detailOriginalText);
+
+      await app.btnDetailTranslate.click();
+      await expect(detailBadge).toBeHidden();
+      await expect(app.btnDetailTranslate).toContainText(UI_LABELS.translateToPl);
+      expect(await app.extractContentText(app.detailModal)).toBe(detailOriginalText);
+
+      await app.btnDetailTranslate.click();
+      await expect(detailBadge).toBeVisible();
+      await expect(app.btnDetailTranslate).toContainText(UI_LABELS.showOriginal);
+    }
+
+    await app.closeCardDetails();
+
+    expect(pageErrors).toEqual([]);
+    expect(failedTranslateResponses).toEqual([]);
+  });
+
+  test('Scenario 4: Full CRUD lifecycle on unified view (Create, Read Details, Edit + Persistence, Cancel/Confirm Delete)', async ({
     page,
   }) => {
     const app = new ScienceNetPage(page);
@@ -125,8 +261,7 @@ test.describe.serial('ScienceNet End-to-End Suite (Headed)', () => {
     });
     await app.submitItemForm();
 
-    // Switch to "Moja baza" and verify the newly created card appears
-    await app.openDatabaseTab();
+    // Verify the newly created card appears directly in the unified grid
     const createdCard = await app.revealCardByTitle(createdTitle);
     await expect(createdCard).toBeVisible({ timeout: 15_000 });
 
@@ -148,9 +283,9 @@ test.describe.serial('ScienceNet End-to-End Suite (Headed)', () => {
     await expect(updatedCard).toBeVisible({ timeout: 15_000 });
     await expect(app.getCardByTitle(createdTitle)).toHaveCount(0);
 
-    // Reload browser and verify edits persisted in SQLite/Database
+    // Reload browser and verify edits persisted in SQLite/Database on unified view
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await app.openDatabaseTab();
+    await app.waitForUnifiedView();
 
     const persistedCard = await app.revealCardByTitle(updatedTitle);
     await expect(persistedCard).toBeVisible({ timeout: 15_000 });
@@ -171,41 +306,29 @@ test.describe.serial('ScienceNet End-to-End Suite (Headed)', () => {
 
     // Verify deletion persisted after reload
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await app.openDatabaseTab();
+    await app.waitForUnifiedView();
+    await expect(app.itemCards.first()).toBeVisible({ timeout: 20_000 });
     await expect(app.getCardByTitle(updatedTitle)).toHaveCount(0);
   });
 
-  test('Scenario 4: SPA navigation preserves document state and enables image/scroll lazy loading', async ({
+  test('Scenario 5: SPA interactions preserve document state and enable image/scroll lazy loading', async ({
     page,
     request,
   }) => {
     const app = new ScienceNetPage(page);
     const backend = new BackendClient(request, config.backendUrl);
+    const uniqueSuffix = Date.now().toString();
+    const spaItemTitle = `E2E SPA Marker Item ${uniqueSuffix}`;
+    const spaItemDescription = `Temporary item verifying SPA state preservation (${uniqueSuffix}).`;
 
     await app.goto();
-
-    // Verify Polish tab labels match UI contract
-    await expect(app.navTabSearch).toContainText(UI_LABELS.tabSearch);
-    await expect(app.navTabDatabase).toContainText(UI_LABELS.tabDatabase);
+    await expect(app.itemCards.first()).toBeVisible({ timeout: 20_000 });
 
     // Inject SPA marker on window to detect any full document reload
     const expectedMarker = 'sciencenet-spa-marker-active';
     await page.evaluate((marker) => {
       window.__spaMarker = marker;
     }, expectedMarker);
-
-    // Navigate between "Moja baza" and "Wyszukiwarka" multiple times
-    await app.openDatabaseTab();
-    expect(await page.evaluate(() => window.__spaMarker)).toBe(expectedMarker);
-
-    await app.openSearchTab();
-    expect(await page.evaluate(() => window.__spaMarker)).toBe(expectedMarker);
-
-    await app.openDatabaseTab();
-    expect(await page.evaluate(() => window.__spaMarker)).toBe(expectedMarker);
-
-    // Wait for cards in "Moja baza"
-    await expect(app.itemCards.first()).toBeVisible({ timeout: 20_000 });
 
     // Verify every rendered card image has loading="lazy"
     const imageAttributes = await app.itemCardImages.evaluateAll((elements) =>
@@ -219,7 +342,7 @@ test.describe.serial('ScienceNet End-to-End Suite (Headed)', () => {
       expect(loadingAttr).toBe('lazy');
     }
 
-    // Verify lazy-load-sentinel scrolling behavior when more items exist than initial page
+    // Verify lazy-load-sentinel scrolling reveals additional items when more exist than initial batch
     const totalPersisted = await backend.countItems();
     const initialRenderedCount = await app.itemCards.count();
 
@@ -237,8 +360,37 @@ test.describe.serial('ScienceNet End-to-End Suite (Headed)', () => {
     } else if ((await app.lazyLoadSentinel.count()) > 0) {
       await app.lazyLoadSentinel.scrollIntoViewIfNeeded();
     }
+    expect(await page.evaluate(() => window.__spaMarker)).toBe(expectedMarker);
 
-    // SPA marker must remain intact after lazy scrolling
+    // Verify creating an item, opening/closing modals, and deleting preserve SPA document state
+    await app.openCreateModal();
+    expect(await page.evaluate(() => window.__spaMarker)).toBe(expectedMarker);
+
+    await app.fillItemForm({
+      title: spaItemTitle,
+      description: spaItemDescription,
+      imageUrl: capturedImageUrl,
+      queryTag: 'e2e-spa-tag',
+    });
+    await app.submitItemForm();
+    expect(await page.evaluate(() => window.__spaMarker)).toBe(expectedMarker);
+
+    const spaCard = await app.revealCardByTitle(spaItemTitle);
+    await expect(spaCard).toBeVisible({ timeout: 15_000 });
+    await app.openCardDetails(spaCard);
+    expect(await page.evaluate(() => window.__spaMarker)).toBe(expectedMarker);
+    await app.closeCardDetails();
+    expect(await page.evaluate(() => window.__spaMarker)).toBe(expectedMarker);
+
+    await app.openCardDeleteConfirm(spaCard);
+    await app.confirmDelete();
+    expect(await page.evaluate(() => window.__spaMarker)).toBe(expectedMarker);
+
+    // Verify searching does NOT trigger a full page reload
+    await app.submitSearch(config.searchQuery);
+    await expect(app.originBadge).toBeVisible({ timeout: 20_000 });
+    await expect(app.originBadge).toContainText(UI_LABELS.originDatabase);
+    await expect(app.itemCards.first()).toBeVisible({ timeout: 20_000 });
     expect(await page.evaluate(() => window.__spaMarker)).toBe(expectedMarker);
   });
 });
