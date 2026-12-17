@@ -17,7 +17,7 @@ interface InnerImageProps {
 function ImageFallback({ aspectClassName }: { aspectClassName: string }) {
   return (
     <div
-      className={`${aspectClassName} flex w-full flex-col items-center justify-center gap-2 bg-slate-900/90 px-4 text-center text-slate-400`}
+      className={`${aspectClassName} flex w-full flex-col items-center justify-center gap-2 bg-[#0B1126] px-4 text-center text-slate-500`}
     >
       <svg
         aria-hidden="true"
@@ -25,7 +25,7 @@ function ImageFallback({ aspectClassName }: { aspectClassName: string }) {
         fill="none"
         stroke="currentColor"
         strokeWidth="1.5"
-        className="h-8 w-8 text-cyan-400/60"
+        className="h-8 w-8 text-indigo-400/50"
       >
         <path
           strokeLinecap="round"
@@ -48,11 +48,11 @@ function LoadedImageFrame({ src, alt, aspectClassName }: InnerImageProps) {
   }
 
   return (
-    <div className={`${aspectClassName} relative w-full overflow-hidden bg-slate-900`}>
+    <div className={`${aspectClassName} relative w-full overflow-hidden bg-[#0B1126]`}>
       {status === "loading" && (
         <div
           data-testid="item-card-skeleton"
-          className="absolute inset-0 animate-pulse bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950"
+          className="cosmic-shimmer absolute inset-0"
         />
       )}
       {/* Native <img> is used intentionally to stream raw bytes from the backend image endpoint with browser-native lazy loading. */}
@@ -69,6 +69,10 @@ function LoadedImageFrame({ src, alt, aspectClassName }: InnerImageProps) {
           status === "loaded" ? "opacity-100" : "opacity-0"
         }`}
       />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-b from-transparent to-[#0B1126]/95"
+      />
     </div>
   );
 }
@@ -76,7 +80,7 @@ function LoadedImageFrame({ src, alt, aspectClassName }: InnerImageProps) {
 export function AsyncCardImage({
   src,
   alt,
-  aspectClassName = "aspect-[16/10]",
+  aspectClassName = "aspect-video",
 }: AsyncCardImageProps) {
   if (!src) {
     return <ImageFallback aspectClassName={aspectClassName} />;

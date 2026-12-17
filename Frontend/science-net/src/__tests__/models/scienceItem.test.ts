@@ -3,7 +3,6 @@ import {
   formatDisplayDate,
   getItemDisplayContent,
   getOriginLabel,
-  getSourceLabel,
   getTranslateButtonLabel,
   normalizeItemPayload,
   validateItemPayload,
@@ -125,11 +124,6 @@ describe("scienceItem model helpers", () => {
       expect(getOriginLabel("nasa_api")).toBe("Źródło: NASA API");
       expect(getOriginLabel("database")).toBe("Źródło: Baza danych");
     });
-
-    it("returns Polish source labels for items", () => {
-      expect(getSourceLabel("nasa_api")).toBe("NASA API");
-      expect(getSourceLabel("manual")).toBe("Własny wpis");
-    });
   });
 
   describe("formatDisplayDate", () => {
@@ -139,9 +133,9 @@ describe("scienceItem model helpers", () => {
       expect(formatDisplayDate("not-a-date")).toBe("Brak daty");
     });
 
-    it("formats valid ISO dates as YYYY-MM-DD", () => {
-      expect(formatDisplayDate("2024-07-20T12:30:00Z")).toBe("2024-07-20");
-      expect(formatDisplayDate("1969-07-20")).toBe("1969-07-20");
+    it("formats valid ISO dates in Polish editorial format using UTC", () => {
+      expect(formatDisplayDate("2024-07-20T00:30:00Z")).toBe("20 lipca 2024");
+      expect(formatDisplayDate("1969-07-20")).toBe("20 lipca 1969");
     });
   });
 

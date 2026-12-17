@@ -9,7 +9,7 @@ describe("AsyncCardImage", () => {
     );
 
     const frame = container.firstChild as HTMLElement;
-    expect(frame).toHaveClass("aspect-[16/10]", "relative", "bg-slate-900");
+    expect(frame).toHaveClass("aspect-video", "relative", "bg-[#0B1126]");
     expect(screen.getByTestId("item-card-skeleton")).toBeInTheDocument();
 
     const img = screen.getByTestId("item-card-image");
@@ -31,7 +31,7 @@ describe("AsyncCardImage", () => {
       <AsyncCardImage
         src="https://broken.example/img.jpg"
         alt="Broken"
-        aspectClassName="aspect-[16/9]"
+        aspectClassName="h-[280px]"
       />,
     );
 
@@ -41,7 +41,7 @@ describe("AsyncCardImage", () => {
     expect(screen.queryByTestId("item-card-image")).not.toBeInTheDocument();
     expect(screen.queryByTestId("item-card-skeleton")).not.toBeInTheDocument();
     expect(screen.getByText("Brak podglądu obrazu")).toBeInTheDocument();
-    expect(container.firstChild).toHaveClass("aspect-[16/9]", "bg-slate-900/90");
+    expect(container.firstChild).toHaveClass("h-[280px]", "bg-[#0B1126]");
   });
 
   it("renders fallback immediately with default aspect ratio when src is null", () => {
@@ -50,6 +50,6 @@ describe("AsyncCardImage", () => {
     expect(screen.queryByTestId("item-card-image")).not.toBeInTheDocument();
     expect(screen.queryByTestId("item-card-skeleton")).not.toBeInTheDocument();
     expect(screen.getByText("Brak podglądu obrazu")).toBeInTheDocument();
-    expect(container.firstChild).toHaveClass("aspect-[16/10]", "bg-slate-900/90");
+    expect(container.firstChild).toHaveClass("aspect-video", "bg-[#0B1126]");
   });
 });

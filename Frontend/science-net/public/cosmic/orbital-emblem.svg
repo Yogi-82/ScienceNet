@@ -1,0 +1,17 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="34" height="34" viewBox="0 0 34 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Orbital Emblem" clip-path="url(#clip0_0_297)">
+<path id="Vector" d="M17 33C25.8366 33 33 25.8366 33 17C33 8.16344 25.8366 1 17 1C8.16344 1 1 8.16344 1 17C1 25.8366 8.16344 33 17 33Z" fill="#0B1229" stroke="#818CF8" stroke-opacity="0.35"/>
+<path id="Vector_2" d="M28.8761 11.7124C29.8869 13.9828 25.3893 18.1907 18.8303 21.111C12.2713 24.0312 6.13476 24.558 5.12391 22.2876C4.11305 20.0172 8.6107 15.8093 15.1697 12.889C21.7287 9.9688 27.8652 9.44201 28.8761 11.7124Z" stroke-width="1.5" stroke="#38BDF8"/>
+<path id="Vector_3" d="M17 23.2C20.4242 23.2 23.2 20.4242 23.2 17C23.2 13.5758 20.4242 10.8 17 10.8C13.5758 10.8 10.8 13.5758 10.8 17C10.8 20.4242 13.5758 23.2 17 23.2Z" fill="url(#paint0_linear_0_297)"/>
+<path id="Vector_4" d="M26 11.8C26.9941 11.8 27.8 10.9941 27.8 10C27.8 9.00589 26.9941 8.2 26 8.2C25.0059 8.2 24.2 9.00589 24.2 10C24.2 10.9941 25.0059 11.8 26 11.8Z" fill="#E0F2FE"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_297" x1="11" y1="11" x2="23" y2="23" gradientUnits="userSpaceOnUse">
+<stop stop-color="#38BDF8"/>
+<stop offset="1" stop-color="#818CF8"/>
+</linearGradient>
+<clipPath id="clip0_0_297">
+<rect width="34" height="34" fill="white"/>
+</clipPath>
+</defs>
+</svg>

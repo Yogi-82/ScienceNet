@@ -7,6 +7,8 @@ interface StreamStatusBarProps {
   loaded: number;
   total: number;
   isStreaming: boolean;
+  showSuggestedButton: boolean;
+  onShowSuggested: () => void;
 }
 
 export function StreamStatusBar({
@@ -14,42 +16,56 @@ export function StreamStatusBar({
   loaded,
   total,
   isStreaming,
+  showSuggestedButton,
+  onShowSuggested,
 }: StreamStatusBarProps) {
-  if (origin === null && !isStreaming) {
+  if (origin === null && !isStreaming && !showSuggestedButton) {
     return null;
   }
 
   const originStyle =
     origin === "nasa_api"
-      ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-200"
-      : "border-emerald-500/40 bg-emerald-500/15 text-emerald-200";
+      ? "border-sky-400/35 bg-sky-400/10 text-sky-200"
+      : "border-emerald-400/35 bg-emerald-400/10 text-emerald-200";
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3 text-sm">
-      <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 py-1 text-sm">
+      <div className="flex flex-wrap items-center gap-3.5">
         {origin !== null && (
           <span
             data-testid="origin-badge"
-            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${originStyle}`}
+            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${originStyle}`}
           >
-            <span className="h-2 w-2 rounded-full bg-current" />
+            <span className="h-1.5 w-1.5 rounded-full bg-current" />
             {getOriginLabel(origin)}
           </span>
         )}
         {isStreaming && (
-          <span className="inline-flex items-center gap-2 text-xs text-cyan-300">
-            <span className="h-2 w-2 animate-ping rounded-full bg-cyan-400" />
+          <span className="inline-flex items-center gap-2 text-xs text-sky-300">
+            <span className="h-1.5 w-1.5 animate-ping rounded-full bg-sky-400" />
             Strumieniowanie danych...
+          </span>
+        )}
+        {(origin !== null || isStreaming) && (
+          <span
+            data-testid="stream-progress"
+            className="text-[13px] text-slate-500"
+          >
+            Załadowano {loaded} / {total}
           </span>
         )}
       </div>
 
-      <span
-        data-testid="stream-progress"
-        className="font-mono text-xs text-slate-300"
-      >
-        Załadowano {loaded} / {total}
-      </span>
+      {showSuggestedButton && (
+        <button
+          type="button"
+          data-testid="btn-show-suggested"
+          onClick={onShowSuggested}
+          className="cursor-pointer rounded-full border border-slate-400/15 bg-white/[0.03] px-3.5 py-1.5 text-[13px] font-medium text-slate-400 transition hover:border-slate-300/30 hover:text-slate-100"
+        >
+          ← Polecane
+        </button>
+      )}
     </div>
   );
 }

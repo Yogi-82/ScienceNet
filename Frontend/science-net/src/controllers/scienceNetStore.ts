@@ -21,6 +21,7 @@ export interface ScienceNetState {
   isStreaming: boolean;
   isLoadingInitial: boolean;
   hasSearched: boolean;
+  showingSuggested: boolean;
   searchRunId: number;
   errorMessage: string | null;
   selectedItem: ScienceItem | null;
@@ -41,6 +42,7 @@ function createInitialState(): ScienceNetState {
     isStreaming: false,
     isLoadingInitial: false,
     hasSearched: false,
+    showingSuggested: false,
     searchRunId: 0,
     errorMessage: null,
     selectedItem: null,
@@ -112,6 +114,15 @@ export class ScienceNetStore {
     this.setState({ errorMessage: null });
   }
 
+  public showSuggestedView(): void {
+    this.activeAbortController?.abort();
+    this.setState({
+      showingSuggested: true,
+      isStreaming: false,
+      errorMessage: null,
+    });
+  }
+
   public async loadInitialItems(): Promise<void> {
     this.setState({ isLoadingInitial: true, errorMessage: null });
 
@@ -153,6 +164,7 @@ export class ScienceNetStore {
       isStreaming: true,
       isLoadingInitial: false,
       hasSearched: true,
+      showingSuggested: false,
       searchRunId: this.state.searchRunId + 1,
       translatedViewIds: [],
       errorMessage: null,
@@ -272,6 +284,7 @@ export class ScienceNetStore {
         const created = await ApiClient.getInstance().createItem(normalized);
         this.setState({
           items: [created, ...this.state.items],
+          showingSuggested: false,
           formModal: null,
           isMutating: false,
         });

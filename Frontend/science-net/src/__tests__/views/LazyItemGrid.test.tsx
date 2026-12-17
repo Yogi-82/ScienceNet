@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ScienceItem } from "@/src/models/scienceItem";
 import { LazyItemGrid } from "@/src/views/LazyItemGrid";
 
@@ -129,13 +129,13 @@ describe("LazyItemGrid", () => {
     unmount();
   });
 
-  it("handles environments where IntersectionObserver is undefined", () => {
+  it("handles environments where IntersectionObserver is undefined and supports clicking load-more button", () => {
     // @ts-expect-error testing missing browser API fallback
     globalThis.IntersectionObserver = undefined;
 
     render(
       <LazyItemGrid
-        items={makeItems(10)}
+        items={makeItems(14)}
         translatingIds={[]}
         translatedViewIds={[]}
         onViewDetails={vi.fn()}
@@ -146,6 +146,18 @@ describe("LazyItemGrid", () => {
     );
 
     expect(screen.getAllByTestId("item-card")).toHaveLength(6);
-    expect(screen.getByTestId("lazy-load-sentinel")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Załaduj więcej artykułów (6 / 14)",
+      }),
+    );
+    expect(screen.getAllByTestId("item-card")).toHaveLength(12);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Załaduj więcej artykułów (12 / 14)",
+      }),
+    );
+    expect(screen.getAllByTestId("item-card")).toHaveLength(14);
+    expect(screen.queryByTestId("lazy-load-sentinel")).not.toBeInTheDocument();
   });
 });

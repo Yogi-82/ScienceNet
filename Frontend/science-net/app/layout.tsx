@@ -1,30 +1,34 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-display",
+  weight: ["500", "700"],
   subsets: ["latin", "latin-ext"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const inter = Inter({
+  variable: "--font-sans",
+  weight: ["400", "500", "600", "700"],
   subsets: ["latin", "latin-ext"],
 });
 
 export const metadata: Metadata = {
-  title: "ScienceNet — Eksplorator zasobów naukowych NASA",
+  title: "ScienceNet — Kosmos w obiektywie NASA",
   description:
-    "Aplikacja SPA do przeszukiwania, strumieniowania i zarządzania zasobami naukowymi NASA oraz lokalną bazą wiedzy.",
+    "Odkrywaj artykuły i fotografie z misji kosmicznych NASA.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="pl"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${spaceGrotesk.variable} ${inter.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="cosmic-canvas flex min-h-full flex-col">
+        {children}
+      </body>
     </html>
   );
 }

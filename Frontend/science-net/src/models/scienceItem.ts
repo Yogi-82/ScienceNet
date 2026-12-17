@@ -53,6 +53,13 @@ export interface ValidationResult {
 
 const VALID_URL_PREFIXES = ["http://", "https://", "/"] as const;
 
+const POLISH_DATE_FORMATTER = new Intl.DateTimeFormat("pl-PL", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 function toNullableTrimmed(value?: string | null): string | null {
   if (!value) {
     return null;
@@ -101,10 +108,6 @@ export function getOriginLabel(origin: StreamOrigin): string {
   return origin === "nasa_api" ? "Źródło: NASA API" : "Źródło: Baza danych";
 }
 
-export function getSourceLabel(source: ItemSource): string {
-  return source === "nasa_api" ? "NASA API" : "Własny wpis";
-}
-
 export function formatDisplayDate(isoDate: string | null): string {
   if (!isoDate) {
     return "Brak daty";
@@ -113,7 +116,7 @@ export function formatDisplayDate(isoDate: string | null): string {
   if (Number.isNaN(parsed.getTime())) {
     return "Brak daty";
   }
-  return parsed.toISOString().slice(0, 10);
+  return POLISH_DATE_FORMATTER.format(parsed);
 }
 
 export interface ItemDisplayContent {

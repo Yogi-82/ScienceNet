@@ -9,6 +9,7 @@ import { ItemFormModal } from "@/src/views/ItemFormModal";
 import { LazyItemGrid } from "@/src/views/LazyItemGrid";
 import { SearchBar } from "@/src/views/SearchBar";
 import { StreamStatusBar } from "@/src/views/StreamStatusBar";
+import { SuggestedArticlesSection } from "@/src/views/SuggestedArticlesSection";
 
 export function ScienceNetApp() {
   const { state, controller } = useScienceNetController();
@@ -17,15 +18,24 @@ export function ScienceNetApp() {
     void controller.loadInitialItems();
   }, [controller]);
 
-  return (
-    <div className="flex min-h-screen flex-col bg-space-bg text-slate-100">
-      <HeaderNav onOpenCreate={() => controller.openCreateModal()} />
+  const isSuggestedView =
+    state.showingSuggested ||
+    (!state.hasSearched &&
+      state.items.length === 0 &&
+      !state.isLoadingInitial);
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+  return (
+    <div className="cosmic-orbit-backdrop flex min-h-screen flex-col text-slate-100">
+      <HeaderNav
+        onOpenCreate={() => controller.openCreateModal()}
+        onGoHome={() => controller.showSuggestedView()}
+      />
+
+      <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-6 px-4 sm:px-6">
         {state.errorMessage && state.formModal === null && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-4 rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-sm text-rose-200"
+            className="mt-6 flex items-center justify-between gap-4 rounded-2xl border border-rose-400/35 bg-rose-500/15 px-4 py-3 text-sm text-rose-200 backdrop-blur-md"
           >
             <span>{state.errorMessage}</span>
             <button
@@ -38,47 +48,86 @@ export function ScienceNetApp() {
           </div>
         )}
 
-        <section className="flex flex-col gap-6">
-          <SearchBar
-            query={state.searchQuery}
-            isStreaming={state.isStreaming}
-            onQueryChange={(value) => controller.setSearchQuery(value)}
-            onSubmit={() => void controller.runSearch()}
-          />
-
-          <StreamStatusBar
-            origin={state.searchOrigin}
-            loaded={state.streamLoaded}
-            total={state.streamTotal}
-            isStreaming={state.isStreaming}
-          />
-
-          {state.items.length > 0 ? (
-            <LazyItemGrid
-              key={`grid-${state.searchRunId}`}
-              items={state.items}
-              translatingIds={state.translatingIds}
-              translatedViewIds={state.translatedViewIds}
-              onViewDetails={(item) => controller.openDetailModal(item)}
-              onEdit={(item) => controller.openEditModal(item)}
-              onDelete={(item) => controller.openDeleteModal(item)}
-              onTranslate={(item) => void controller.translateOrToggleItem(item)}
-            />
-          ) : state.isLoadingInitial ? (
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/50 px-6 py-16 text-center text-sm text-slate-400">
-              Ładowanie zapisanych zasobów...
-            </div>
-          ) : !state.isStreaming ? (
-            <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 px-6 py-16 text-center">
-              <p className="text-sm text-slate-400">
-                {state.hasSearched
-                  ? "Nie znaleziono wyników dla podanej frazy."
-                  : "Wpisz frazę, aby przeszukać zasoby NASA lub dodaj własny wpis."}
+        <section className="flex flex-col items-center gap-5 pb-4 pt-10 text-center">
+          {isSuggestedView && (
+            <div className="flex flex-col items-center gap-4 pt-6 sm:pt-10">
+              <h1 className="font-display text-4xl font-bold leading-[1.1] tracking-[-0.025em] text-slate-50 sm:text-5xl lg:text-[56px]">
+                Kosmos w obiektywie NASA
+              </h1>
+              <p className="max-w-xl text-base leading-7 text-slate-400 sm:text-lg">
+                Odkrywaj artykuły i fotografie z misji kosmicznych.
               </p>
             </div>
-          ) : null}
+          )}
+
+          <div className="w-full pt-1">
+            <SearchBar
+              query={state.searchQuery}
+              isStreaming={state.isStreaming}
+              onQueryChange={(value) => controller.setSearchQuery(value)}
+              onSubmit={() => void controller.runSearch()}
+              onSelectTopic={(topicQuery) =>
+                void controller.runSearch(topicQuery)
+              }
+            />
+          </div>
         </section>
+
+        {isSuggestedView ? (
+          <SuggestedArticlesSection
+            onSelectQuery={(query) => void controller.runSearch(query)}
+          />
+        ) : (
+          <section className="flex flex-col gap-6 pb-16">
+            <StreamStatusBar
+              origin={state.searchOrigin}
+              loaded={state.streamLoaded}
+              total={state.streamTotal}
+              isStreaming={state.isStreaming}
+              showSuggestedButton={!state.isLoadingInitial}
+              onShowSuggested={() => controller.showSuggestedView()}
+            />
+
+            {state.items.length > 0 ? (
+              <LazyItemGrid
+                key={`grid-${state.searchRunId}`}
+                items={state.items}
+                translatingIds={state.translatingIds}
+                translatedViewIds={state.translatedViewIds}
+                onViewDetails={(item) => controller.openDetailModal(item)}
+                onEdit={(item) => controller.openEditModal(item)}
+                onDelete={(item) => controller.openDeleteModal(item)}
+                onTranslate={(item) =>
+                  void controller.translateOrToggleItem(item)
+                }
+              />
+            ) : state.isLoadingInitial ? (
+              <div className="rounded-[20px] border border-slate-400/15 bg-[#0B1126]/75 px-6 py-16 text-center text-sm text-slate-400">
+                Ładowanie zapisanych zasobów...
+              </div>
+            ) : !state.isStreaming ? (
+              <div className="rounded-[20px] border border-slate-400/15 bg-[#0B1126]/70 px-6 py-16 text-center">
+                <p className="text-sm text-slate-400">
+                  Nie znaleziono wyników dla podanej frazy.
+                </p>
+              </div>
+            ) : null}
+          </section>
+        )}
       </main>
+
+      <footer className="mt-auto border-t border-slate-400/10 py-8">
+        <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-3 px-4 text-[13px] text-slate-500 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <span className="font-display text-sm font-bold text-slate-400">
+              ScienceNet
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>Artykuły i fotografie z otwartych zasobów NASA</span>
+          </div>
+          <span>Odkrywaj wszechświat bez szumu</span>
+        </div>
+      </footer>
 
       <ItemDetailModal
         item={state.selectedItem}
@@ -91,6 +140,14 @@ export function ScienceNetApp() {
           state.translatedViewIds.includes(state.selectedItem.id)
         }
         onTranslate={(item) => void controller.translateOrToggleItem(item)}
+        onEdit={(item) => {
+          controller.closeDetailModal();
+          controller.openEditModal(item);
+        }}
+        onDelete={(item) => {
+          controller.closeDetailModal();
+          controller.openDeleteModal(item);
+        }}
         onClose={() => controller.closeDetailModal()}
       />
 

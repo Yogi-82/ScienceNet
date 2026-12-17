@@ -8,6 +8,7 @@ import { ItemDetailModal } from "@/src/views/ItemDetailModal";
 import { ItemFormModal } from "@/src/views/ItemFormModal";
 import { SearchBar } from "@/src/views/SearchBar";
 import { StreamStatusBar } from "@/src/views/StreamStatusBar";
+import { SuggestedArticlesSection } from "@/src/views/SuggestedArticlesSection";
 
 function makeItem(overrides: Partial<ScienceItem> = {}): ScienceItem {
   return {
@@ -29,14 +30,20 @@ function makeItem(overrides: Partial<ScienceItem> = {}): ScienceItem {
 }
 
 describe("HeaderNav", () => {
-  it("renders brand logo without navigation tabs and dispatches create callback", () => {
+  it("renders minimal cosmic brand and dispatches create and home callbacks", () => {
     const onOpenCreate = vi.fn();
+    const onGoHome = vi.fn();
 
-    render(<HeaderNav onOpenCreate={onOpenCreate} />);
+    render(<HeaderNav onOpenCreate={onOpenCreate} onGoHome={onGoHome} />);
 
-    expect(screen.getByRole("heading", { name: "ScienceNet" })).toBeInTheDocument();
+    const brandBtn = screen.getByRole("button", { name: "ScienceNet" });
+    expect(brandBtn).toBeInTheDocument();
     expect(screen.queryByTestId("nav-tab-search")).not.toBeInTheDocument();
     expect(screen.queryByTestId("nav-tab-database")).not.toBeInTheDocument();
+    expect(screen.queryByText(/NASA API/)).not.toBeInTheDocument();
+
+    fireEvent.click(brandBtn);
+    expect(onGoHome).toHaveBeenCalledTimes(1);
 
     const createBtn = screen.getByTestId("btn-open-create");
     expect(createBtn).toHaveTextContent("+ Dodaj wpis");
@@ -46,18 +53,40 @@ describe("HeaderNav", () => {
 });
 
 describe("SearchBar", () => {
-  it("renders Szukaj vs Szukanie... and prevents default form submission", () => {
+  it("renders floating search bar, Szukaj vs Szukanie..., prevents default submit, and handles 6 topic chips", () => {
     const onSubmit = vi.fn();
+    const onSelectTopic = vi.fn();
     const { rerender, container } = render(
       <SearchBar
-        query="mars"
+        query="  MARS "
         isStreaming={false}
         onQueryChange={vi.fn()}
         onSubmit={onSubmit}
+        onSelectTopic={onSelectTopic}
       />,
     );
 
     expect(screen.getByTestId("btn-search-submit")).toHaveTextContent("Szukaj");
+
+    const chips = screen.getAllByTestId("topic-chip");
+    expect(chips).toHaveLength(6);
+    expect(chips[0]).toHaveTextContent("Mars");
+    expect(chips[0]).toHaveClass(
+      "border-sky-400/50",
+      "bg-sky-400/15",
+      "font-semibold",
+      "text-sky-100",
+    );
+    expect(chips[1]).toHaveTextContent("Apollo 11");
+    expect(chips[1]).toHaveClass(
+      "border-slate-400/20",
+      "bg-white/[0.04]",
+      "font-medium",
+      "text-slate-300",
+    );
+
+    fireEvent.click(chips[5]);
+    expect(onSelectTopic).toHaveBeenCalledWith("nebula");
 
     const form = container.querySelector("form")!;
     const submitEvent = new Event("submit", { bubbles: true, cancelable: true });
@@ -71,6 +100,7 @@ describe("SearchBar", () => {
         isStreaming={true}
         onQueryChange={vi.fn()}
         onSubmit={onSubmit}
+        onSelectTopic={onSelectTopic}
       />,
     );
     expect(screen.getByTestId("btn-search-submit")).toHaveTextContent("Szukanie...");
@@ -78,39 +108,153 @@ describe("SearchBar", () => {
 });
 
 describe("StreamStatusBar", () => {
-  it("returns null when idle with no origin, and renders streaming/origin variants cleanly", () => {
+  it("returns null when idle with no origin or suggested link, and renders status variants cleanly", () => {
+    const onShowSuggested = vi.fn();
     const { container, rerender } = render(
-      <StreamStatusBar origin={null} loaded={0} total={0} isStreaming={false} />,
+      <StreamStatusBar
+        origin={null}
+        loaded={0}
+        total={0}
+        isStreaming={false}
+        showSuggestedButton={false}
+        onShowSuggested={onShowSuggested}
+      />,
     );
     expect(container.firstChild).toBeNull();
 
+    // Only suggested button active (e.g. initial persisted DB items without search)
     rerender(
-      <StreamStatusBar origin={null} loaded={0} total={5} isStreaming={true} />,
+      <StreamStatusBar
+        origin={null}
+        loaded={0}
+        total={0}
+        isStreaming={false}
+        showSuggestedButton={true}
+        onShowSuggested={onShowSuggested}
+      />,
     );
     expect(screen.queryByTestId("origin-badge")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("stream-progress")).not.toBeInTheDocument();
+    const suggestedBtn = screen.getByTestId("btn-show-suggested");
+    expect(suggestedBtn).toHaveTextContent("← Polecane");
+    fireEvent.click(suggestedBtn);
+    expect(onShowSuggested).toHaveBeenCalledTimes(1);
+
+    // Streaming without origin yet
+    rerender(
+      <StreamStatusBar
+        origin={null}
+        loaded={0}
+        total={5}
+        isStreaming={true}
+        showSuggestedButton={false}
+        onShowSuggested={onShowSuggested}
+      />,
+    );
+    expect(screen.queryByTestId("origin-badge")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("btn-show-suggested")).not.toBeInTheDocument();
     expect(screen.getByText("Strumieniowanie danych...")).toBeInTheDocument();
     expect(screen.getByTestId("stream-progress")).toHaveTextContent("Załadowano 0 / 5");
 
+    // NASA API origin while streaming
     rerender(
-      <StreamStatusBar origin="nasa_api" loaded={2} total={5} isStreaming={true} />,
+      <StreamStatusBar
+        origin="nasa_api"
+        loaded={2}
+        total={5}
+        isStreaming={true}
+        showSuggestedButton={true}
+        onShowSuggested={onShowSuggested}
+      />,
     );
     const nasaBadge = screen.getByTestId("origin-badge");
     expect(nasaBadge).toHaveTextContent("Źródło: NASA API");
-    expect(nasaBadge).toHaveClass("inline-flex", "border-cyan-500/40", "bg-cyan-500/15");
+    expect(nasaBadge).toHaveClass(
+      "inline-flex",
+      "border-sky-400/35",
+      "bg-sky-400/10",
+      "text-sky-200",
+    );
     expect(screen.getByText("Strumieniowanie danych...")).toBeInTheDocument();
 
+    // Database origin when done without suggested button (kills origin === null -> true)
     rerender(
-      <StreamStatusBar origin="database" loaded={5} total={5} isStreaming={false} />,
+      <StreamStatusBar
+        origin="database"
+        loaded={5}
+        total={5}
+        isStreaming={false}
+        showSuggestedButton={false}
+        onShowSuggested={onShowSuggested}
+      />,
     );
     const dbBadge = screen.getByTestId("origin-badge");
     expect(dbBadge).toHaveTextContent("Źródło: Baza danych");
-    expect(dbBadge).toHaveClass("inline-flex", "border-emerald-500/40", "bg-emerald-500/15");
+    expect(dbBadge).toHaveClass(
+      "inline-flex",
+      "border-emerald-400/35",
+      "bg-emerald-400/10",
+      "text-emerald-200",
+    );
     expect(screen.queryByText("Strumieniowanie danych...")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("btn-show-suggested")).not.toBeInTheDocument();
+    expect(screen.getByTestId("stream-progress")).toHaveTextContent("Załadowano 5 / 5");
+  });
+});
+
+describe("SuggestedArticlesSection", () => {
+  it("renders 6 curated editorial stories across 3 layout rows and triggers query on click", () => {
+    const onSelectQuery = vi.fn();
+    render(<SuggestedArticlesSection onSelectQuery={onSelectQuery} />);
+
+    expect(screen.getByTestId("suggested-articles-section")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Polecane z kosmosu" }),
+    ).toBeInTheDocument();
+
+    const cards = screen.getAllByTestId("suggested-article-card");
+    expect(cards).toHaveLength(6);
+    expect(cards[0]).toHaveTextContent("Łazik Perseverance w kraterze Jezero");
+    expect(cards[0]).toHaveTextContent("Czytaj artykuły o Marsie →");
+    expect(screen.getByText("Eksploracja Marsa")).toHaveClass(
+      "rounded-full",
+      "border-amber-500/35",
+    );
+    expect(cards[1]).toHaveTextContent("Teleskop Jamesa Webba — głębokie pole kosmosu");
+    expect(cards[1].firstChild).toHaveClass("aspect-[384/204]", "overflow-hidden");
+    expect(screen.getByText("Teleskopy")).toHaveClass(
+      "rounded-full",
+      "border-violet-400/30",
+    );
+    expect(
+      screen.getByRole("heading", {
+        name: "Teleskop Jamesa Webba — głębokie pole kosmosu",
+      }),
+    ).toHaveClass("font-display", "text-xl");
+    expect(cards[2]).toHaveTextContent("Misja Apollo 11 — pierwszy krok na Księżycu");
+    expect(cards[3]).toHaveTextContent("Mgławica Carina w obiektywie Hubble’a");
+    expect(cards[4]).toHaveTextContent("Pierścienie Saturna i księżyc Tytan");
+    expect(cards[4].firstChild).toHaveClass("aspect-[588/220]", "overflow-hidden");
+    expect(
+      screen.getByRole("heading", {
+        name: "Pierścienie Saturna i księżyc Tytan",
+      }),
+    ).toHaveClass("font-display", "text-[22px]");
+    expect(cards[5]).toHaveTextContent("Międzynarodowa Stacja Kosmiczna (ISS)");
+
+    fireEvent.click(cards[0]);
+    expect(onSelectQuery).toHaveBeenCalledWith("mars");
+
+    fireEvent.click(cards[3]);
+    expect(onSelectQuery).toHaveBeenCalledWith("nebula");
+
+    fireEvent.click(cards[5]);
+    expect(onSelectQuery).toHaveBeenCalledWith("space station");
   });
 });
 
 describe("ItemCard", () => {
-  it("renders NASA badge styling, query tag, description, and translate states", () => {
+  it("renders clean photo-first editorial layout without technical badges and toggles translation state", () => {
     const onTranslate = vi.fn();
     const item = makeItem({
       source: "nasa_api",
@@ -133,15 +277,21 @@ describe("ItemCard", () => {
       />,
     );
 
-    const sourceBadge = screen.getByText("NASA API");
-    expect(sourceBadge).toHaveClass("rounded-full", "bg-indigo-500/20", "text-indigo-200");
-    expect(screen.getByText("#mars")).toBeInTheDocument();
+    expect(screen.queryByText("NASA API")).not.toBeInTheDocument();
+    expect(screen.queryByText("Własny wpis")).not.toBeInTheDocument();
+    expect(screen.queryByText("#mars")).not.toBeInTheDocument();
     expect(screen.getByText("Mars Rover")).toBeInTheDocument();
     expect(screen.getByText("Opis Marsa")).toBeInTheDocument();
+    expect(screen.getByTestId("btn-item-details")).toHaveTextContent("Czytaj");
     expect(screen.queryByTestId("translation-badge")).not.toBeInTheDocument();
 
     const translateBtn = screen.getByTestId("btn-item-translate");
     expect(translateBtn).toHaveTextContent("Przetłumacz na PL");
+    expect(translateBtn).toHaveClass(
+      "border-indigo-400/35",
+      "bg-indigo-400/12",
+      "text-indigo-200",
+    );
     expect(translateBtn).not.toBeDisabled();
     fireEvent.click(translateBtn);
     expect(onTranslate).toHaveBeenCalledWith(item);
@@ -161,7 +311,7 @@ describe("ItemCard", () => {
     expect(screen.getByTestId("btn-item-translate")).toHaveTextContent("Tłumaczenie...");
     expect(screen.getByTestId("btn-item-translate")).toBeDisabled();
 
-    // Translated state displays Polish content, PL badge, and toggle-back label
+    // Translated state displays Polish content, floating PL badge, and cyan toggle-back button
     rerender(
       <ItemCard
         item={item}
@@ -176,10 +326,16 @@ describe("ItemCard", () => {
     expect(screen.getByTestId("translation-badge")).toHaveTextContent("PL");
     expect(screen.getByText("Łazik marsjański")).toBeInTheDocument();
     expect(screen.getByText("Polski opis Marsa")).toBeInTheDocument();
-    expect(screen.getByTestId("btn-item-translate")).toHaveTextContent("Pokaż oryginał");
+    const translatedBtn = screen.getByTestId("btn-item-translate");
+    expect(translatedBtn).toHaveTextContent("Pokaż oryginał");
+    expect(translatedBtn).toHaveClass(
+      "border-cyan-400/35",
+      "bg-cyan-400/12",
+      "text-cyan-300",
+    );
   });
 
-  it("renders manual badge styling, omits empty query tag, and falls back when description is null", () => {
+  it("renders fallback description when description is null", () => {
     render(
       <ItemCard
         item={makeItem({ source: "manual", query_tag: null, description: null })}
@@ -192,16 +348,17 @@ describe("ItemCard", () => {
       />,
     );
 
-    const sourceBadge = screen.getByText("Własny wpis");
-    expect(sourceBadge).toHaveClass("rounded-full", "bg-amber-500/20", "text-amber-200");
-    expect(screen.queryByText(/^#/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Własny wpis")).not.toBeInTheDocument();
     expect(screen.getByText("Brak opisu.")).toBeInTheDocument();
   });
 });
 
 describe("ItemDetailModal", () => {
-  it("renders optional fields, fallbacks, Polish translation view, and translate callback", () => {
+  it("renders clean magazine reader without technical metadata table and handles translate, edit, delete, and close", () => {
     const onTranslate = vi.fn();
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
+    const onClose = vi.fn();
     const item = makeItem({
       query_tag: "apollo",
       nasa_id: "PIA42",
@@ -217,21 +374,41 @@ describe("ItemDetailModal", () => {
         isTranslating={false}
         isTranslated={false}
         onTranslate={onTranslate}
-        onClose={vi.fn()}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onClose={onClose}
       />,
     );
 
-    expect(screen.getByText("#apollo")).toBeInTheDocument();
-    expect(screen.getByText("NASA ID: PIA42")).toBeInTheDocument();
+    expect(screen.queryByText("#apollo")).not.toBeInTheDocument();
+    expect(screen.queryByText(/NASA ID/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Dodano do bazy")).not.toBeInTheDocument();
     expect(screen.getByText("Apollo Mission")).toBeInTheDocument();
     expect(screen.getByText("Pełny opis")).toBeInTheDocument();
     expect(screen.queryByTestId("translation-badge")).not.toBeInTheDocument();
 
     const detailTranslateBtn = screen.getByTestId("btn-detail-translate");
     expect(detailTranslateBtn).toHaveTextContent("Przetłumacz na PL");
+    expect(detailTranslateBtn).toHaveClass(
+      "border-indigo-400/35",
+      "bg-indigo-400/12",
+      "text-indigo-200",
+    );
     expect(detailTranslateBtn).not.toBeDisabled();
     fireEvent.click(detailTranslateBtn);
     expect(onTranslate).toHaveBeenCalledWith(item);
+
+    fireEvent.click(screen.getByRole("button", { name: "Edytuj" }));
+    expect(onEdit).toHaveBeenCalledWith(item);
+
+    fireEvent.click(screen.getByRole("button", { name: "Usuń" }));
+    expect(onDelete).toHaveBeenCalledWith(item);
+
+    fireEvent.click(screen.getByTestId("btn-close-detail"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByText("Zamknij"));
+    expect(onClose).toHaveBeenCalledTimes(2);
 
     rerender(
       <ItemDetailModal
@@ -239,7 +416,9 @@ describe("ItemDetailModal", () => {
         isTranslating={true}
         isTranslated={false}
         onTranslate={onTranslate}
-        onClose={vi.fn()}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onClose={onClose}
       />,
     );
     expect(screen.getByTestId("btn-detail-translate")).toHaveTextContent("Tłumaczenie...");
@@ -251,13 +430,21 @@ describe("ItemDetailModal", () => {
         isTranslating={false}
         isTranslated={true}
         onTranslate={onTranslate}
-        onClose={vi.fn()}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onClose={onClose}
       />,
     );
     expect(screen.getByTestId("translation-badge")).toHaveTextContent("PL");
     expect(screen.getByText("Misja Apollo")).toBeInTheDocument();
     expect(screen.getByText("Pełny opis po polsku")).toBeInTheDocument();
-    expect(screen.getByTestId("btn-detail-translate")).toHaveTextContent("Pokaż oryginał");
+    const translatedDetailBtn = screen.getByTestId("btn-detail-translate");
+    expect(translatedDetailBtn).toHaveTextContent("Pokaż oryginał");
+    expect(translatedDetailBtn).toHaveClass(
+      "border-cyan-400/35",
+      "bg-cyan-400/12",
+      "text-cyan-300",
+    );
 
     rerender(
       <ItemDetailModal
@@ -265,36 +452,43 @@ describe("ItemDetailModal", () => {
         isTranslating={false}
         isTranslated={false}
         onTranslate={onTranslate}
-        onClose={vi.fn()}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onClose={onClose}
       />,
     );
 
-    expect(screen.queryByText(/^#/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/NASA ID:/)).not.toBeInTheDocument();
     expect(screen.getByText("Brak szczegółowego opisu.")).toBeInTheDocument();
   });
 });
 
 describe("ItemFormModal", () => {
-  it("initializes create and edit forms, handles all field edits, prevents default submit, and resets state via formKey", () => {
+  it("initializes create and edit forms, handles all field edits, prevents default submit, and resets state via key", () => {
     const onSubmit = vi.fn().mockResolvedValue(true);
+    const onCancel = vi.fn();
     const { rerender, container } = render(
       <ItemFormModal
         modal={{ mode: "create" }}
         isMutating={false}
         errorMessage={null}
         onSubmit={onSubmit}
-        onCancel={vi.fn()}
+        onCancel={onCancel}
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "Nowy wpis naukowy" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Nowy artykuł" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Dodaj własny wpis do kosmicznej kolekcji"),
+    ).toBeInTheDocument();
     expect(screen.getByTestId("input-title")).toHaveValue("");
     expect(screen.getByTestId("input-description")).toHaveValue("");
     expect(screen.getByTestId("input-image-url")).toHaveValue("");
     expect(screen.getByTestId("input-query-tag")).toHaveValue("");
     expect(screen.getByTestId("btn-form-submit")).toHaveTextContent("Zapisz");
-    expect(container.querySelector("p")).toBeNull();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Zamknij formularz" }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
 
     fireEvent.change(screen.getByTestId("input-title"), { target: { value: "Tytuł" } });
     fireEvent.change(screen.getByTestId("input-description"), { target: { value: "Opis" } });
@@ -326,19 +520,22 @@ describe("ItemFormModal", () => {
         isMutating={true}
         errorMessage="Błąd zapisu"
         onSubmit={onSubmit}
-        onCancel={vi.fn()}
+        onCancel={onCancel}
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "Edytuj wpis" })).toBeInTheDocument();
-    expect(screen.getByText("Błąd zapisu")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Edytuj artykuł" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Zaktualizuj treść zapisanego wpisu"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Błąd zapisu");
     expect(screen.getByTestId("btn-form-submit")).toHaveTextContent("Zapisywanie...");
     expect(screen.getByTestId("input-title")).toHaveValue("Wpis A");
     expect(screen.getByTestId("input-description")).toHaveValue("");
     expect(screen.getByTestId("input-image-url")).toHaveValue("");
     expect(screen.getByTestId("input-query-tag")).toHaveValue("");
 
-    // Switch to edit a second item with populated fields -> formKey must remount and prefill new item
+    // Switch to edit a second item with populated fields -> key must remount and prefill new item
     const itemB = makeItem({
       id: 22,
       title: "Wpis B",
@@ -352,7 +549,7 @@ describe("ItemFormModal", () => {
         isMutating={false}
         errorMessage={null}
         onSubmit={onSubmit}
-        onCancel={vi.fn()}
+        onCancel={onCancel}
       />,
     );
 
@@ -361,14 +558,14 @@ describe("ItemFormModal", () => {
     expect(screen.getByTestId("input-image-url")).toHaveValue("https://b.pl/img.jpg");
     expect(screen.getByTestId("input-query-tag")).toHaveValue("tagB");
 
-    // Switch back to create mode -> formKey resets inputs to empty
+    // Switch back to create mode -> resets inputs to empty
     rerender(
       <ItemFormModal
         modal={{ mode: "create" }}
         isMutating={false}
         errorMessage={null}
         onSubmit={onSubmit}
-        onCancel={vi.fn()}
+        onCancel={onCancel}
       />,
     );
     expect(screen.getByTestId("input-title")).toHaveValue("");

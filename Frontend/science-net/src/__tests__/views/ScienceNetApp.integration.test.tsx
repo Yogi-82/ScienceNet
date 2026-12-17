@@ -32,7 +32,7 @@ function deferred<T = void>() {
   return { promise, resolve };
 }
 
-describe("ScienceNetApp unified SPA integration", () => {
+describe("ScienceNetApp cosmic editorial SPA integration", () => {
   const originalObserver = globalThis.IntersectionObserver;
 
   afterEach(() => {
@@ -41,7 +41,7 @@ describe("ScienceNetApp unified SPA integration", () => {
     globalThis.IntersectionObserver = originalObserver;
   });
 
-  it("loads initial empty state without tabs, streams search results, resets lazy batch on new search, and supports card/detail translation", async () => {
+  it("shows suggested cosmic stories when DB is empty, runs search via card/chip/bar, supports card & reader translation, and jumps back to Polecane", async () => {
     let observerCallback: IntersectionObserverCallback | null = null;
     class MockIntersectionObserver implements IntersectionObserver {
       readonly root = null;
@@ -72,11 +72,11 @@ describe("ScienceNetApp unified SPA integration", () => {
 
     const mockApi = {
       listItems: vi.fn().mockReturnValue(initialLoadGate.promise),
-      streamSearch: vi.fn(async (_q, handlers) => {
+      streamSearch: vi.fn(async (query, handlers) => {
         searchCount += 1;
         handlers.onMeta?.({
           origin: searchCount === 1 ? "nasa_api" : "database",
-          query: "apollo 11",
+          query,
           total: batchItems.length,
         });
         for (const item of batchItems) {
@@ -93,35 +93,40 @@ describe("ScienceNetApp unified SPA integration", () => {
 
     render(<ScienceNetApp />);
 
-    // No navigation tabs exist in unified SPA
+    // Minimal cosmic header without tabs
     expect(screen.queryByTestId("nav-tab-search")).not.toBeInTheDocument();
     expect(screen.queryByTestId("nav-tab-database")).not.toBeInTheDocument();
     expect(screen.getByTestId("btn-open-create")).toHaveTextContent("+ Dodaj wpis");
 
-    // Shows loading indicator while initial DB fetch is in flight
+    // Shows loading indicator while initial DB fetch is in flight (no Polecane button yet)
     expect(screen.getByText("Ładowanie zapisanych zasobów...")).toBeInTheDocument();
+    expect(screen.queryByTestId("btn-show-suggested")).not.toBeInTheDocument();
 
-    // Resolve empty initial DB load -> shows clean Polish initial prompt
+    // Resolve empty initial DB load -> shows Hero + 6 suggested editorial stories
     initialLoadGate.resolve([]);
     await waitFor(() => {
-      expect(
-        screen.getByText(
-          "Wpisz frazę, aby przeszukać zasoby NASA lub dodaj własny wpis.",
-        ),
-      ).toBeInTheDocument();
+      expect(screen.getByTestId("suggested-articles-section")).toBeInTheDocument();
     });
+    expect(
+      screen.getByRole("heading", { name: "Kosmos w obiektywie NASA" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByTestId("suggested-article-card")).toHaveLength(6);
+    expect(screen.getAllByTestId("topic-chip")).toHaveLength(6);
 
-    // First search -> NASA API origin, initial batch of 6 cards
-    fireEvent.change(screen.getByTestId("search-input"), {
-      target: { value: "apollo 11" },
-    });
-    fireEvent.click(screen.getByTestId("btn-search-submit"));
+    // Clicking a suggested editorial story immediately runs search -> NASA API origin, initial batch of 6 cards
+    fireEvent.click(screen.getAllByTestId("suggested-article-card")[0]);
 
     await waitFor(() => {
       expect(screen.getByTestId("origin-badge")).toHaveTextContent("Źródło: NASA API");
     });
+    expect(mockApi.streamSearch).toHaveBeenCalledWith(
+      "mars",
+      expect.any(Object),
+      expect.any(Object),
+    );
     expect(screen.getByTestId("stream-progress")).toHaveTextContent("Załadowano 8 / 8");
     expect(screen.getAllByTestId("item-card")).toHaveLength(6);
+    expect(screen.queryByTestId("suggested-articles-section")).not.toBeInTheDocument();
 
     // Trigger lazy load to reveal all 8 cards
     act(() => {
@@ -132,7 +137,7 @@ describe("ScienceNetApp unified SPA integration", () => {
     });
     expect(screen.getAllByTestId("item-card")).toHaveLength(8);
 
-    // Open detail modal -> start translation inside detail modal (verifies isTranslating & isTranslated forwarding)
+    // Open reader modal -> start translation inside detail modal
     fireEvent.click(screen.getAllByTestId("btn-item-details")[0]);
     expect(screen.getByTestId("detail-modal")).toHaveTextContent("Apollo 11 #1");
     expect(screen.getByTestId("btn-detail-translate")).not.toBeDisabled();
@@ -157,22 +162,39 @@ describe("ScienceNetApp unified SPA integration", () => {
     expect(screen.getAllByTestId("item-card")[0]).toHaveTextContent("Apollo 11 #1");
     expect(screen.queryByTestId("translation-badge")).not.toBeInTheDocument();
 
-    // Re-open detail modal on cached-translation item while toggled OFF -> must show original text, not Polish
+    // Re-open detail modal on cached-translation item while toggled OFF -> must show original text
     fireEvent.click(screen.getAllByTestId("btn-item-details")[0]);
     expect(screen.getByTestId("detail-modal")).toHaveTextContent("Apollo 11 #1");
     expect(screen.getByTestId("btn-detail-translate")).toHaveTextContent("Przetłumacz na PL");
     expect(screen.queryByTestId("translation-badge")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("btn-close-detail"));
 
-    // Second search -> Database origin and LazyItemGrid remounts back to 6 visible cards via key
-    fireEvent.click(screen.getByTestId("btn-search-submit"));
+    // Clicking a topic chip while all 8 cards are rendered triggers a new search -> Database origin and LazyItemGrid remounts back to 6 visible cards via key
+    fireEvent.click(screen.getAllByTestId("topic-chip")[1]);
     await waitFor(() => {
       expect(screen.getByTestId("origin-badge")).toHaveTextContent("Źródło: Baza danych");
     });
+    expect(mockApi.streamSearch).toHaveBeenLastCalledWith(
+      "apollo 11",
+      expect.any(Object),
+      expect.any(Object),
+    );
     expect(screen.getAllByTestId("item-card")).toHaveLength(6);
+
+    // Jump back to Polecane via btn-show-suggested
+    fireEvent.click(screen.getByTestId("btn-show-suggested"));
+    expect(screen.getByTestId("suggested-articles-section")).toBeInTheDocument();
+
+    // Run search again via chip, then verify clicking header brand logo also returns to suggested view
+    fireEvent.click(screen.getAllByTestId("topic-chip")[0]);
+    await waitFor(() => {
+      expect(screen.queryByTestId("suggested-articles-section")).not.toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "ScienceNet" }));
+    expect(screen.getByTestId("suggested-articles-section")).toBeInTheDocument();
   });
 
-  it("displays persisted database items immediately on mount and supports full CRUD in the unified grid", async () => {
+  it("displays persisted database items immediately on mount and supports full CRUD from grid and reader modal", async () => {
     const existingItem = makeItem({
       id: 50,
       nasa_id: null,
@@ -205,10 +227,11 @@ describe("ScienceNetApp unified SPA integration", () => {
 
     render(<ScienceNetApp />);
 
-    // Existing DB item appears immediately in the unified grid
+    // Existing DB item appears immediately in the results grid alongside Polecane link
     await waitFor(() => {
       expect(screen.getByText("Zapisana Galaktyka")).toBeInTheDocument();
     });
+    expect(screen.getByTestId("btn-show-suggested")).toBeInTheDocument();
 
     // Open create modal and test validation on empty title
     fireEvent.click(screen.getByTestId("btn-open-create"));
@@ -242,8 +265,14 @@ describe("ScienceNetApp unified SPA integration", () => {
     expect(screen.getAllByTestId("item-card")).toHaveLength(2);
     expect(screen.getAllByTestId("item-card")[0]).toHaveTextContent("Mgławica Oriona");
 
-    // Edit prepended item
-    fireEvent.click(screen.getAllByTestId("btn-item-edit")[0]);
+    // Edit via reader modal closes reader and opens edit modal
+    fireEvent.click(screen.getAllByTestId("btn-item-details")[0]);
+    const readerModal = screen.getByTestId("detail-modal");
+    fireEvent.click(
+      readerModal.querySelector("button:not([data-testid])") as HTMLElement,
+    );
+    expect(screen.queryByTestId("detail-modal")).not.toBeInTheDocument();
+    expect(screen.getByTestId("item-form-modal")).toBeInTheDocument();
     expect(screen.getByTestId("input-title")).toHaveValue("Mgławica Oriona");
     fireEvent.change(screen.getByTestId("input-title"), {
       target: { value: "Mgławica Oriona M42" },
@@ -254,14 +283,27 @@ describe("ScienceNetApp unified SPA integration", () => {
       expect(screen.getByText("Mgławica Oriona M42")).toBeInTheDocument();
     });
 
-    // Delete cancel -> item stays
-    fireEvent.click(screen.getAllByTestId("btn-item-delete")[0]);
+    // Also verify direct card edit button opens edit modal
+    fireEvent.click(screen.getAllByTestId("btn-item-edit")[0]);
+    expect(screen.getByTestId("item-form-modal")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("btn-form-cancel"));
+
+    // Delete via reader modal closes reader and opens confirm delete modal; cancel keeps item
+    fireEvent.click(screen.getAllByTestId("btn-item-details")[0]);
+    const readerButtons = screen
+      .getByTestId("detail-modal")
+      .querySelectorAll("button");
+    const readerDeleteBtn = Array.from(readerButtons).find(
+      (btn) => btn.textContent === "Usuń",
+    )!;
+    fireEvent.click(readerDeleteBtn);
+    expect(screen.queryByTestId("detail-modal")).not.toBeInTheDocument();
     expect(screen.getByTestId("confirm-delete-modal")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("btn-cancel-delete"));
     expect(screen.queryByTestId("confirm-delete-modal")).not.toBeInTheDocument();
     expect(screen.getByText("Mgławica Oriona M42")).toBeInTheDocument();
 
-    // Delete confirm -> item removed
+    // Direct card delete confirm -> item removed
     fireEvent.click(screen.getAllByTestId("btn-item-delete")[0]);
     fireEvent.click(screen.getByTestId("btn-confirm-delete"));
 
@@ -288,11 +330,7 @@ describe("ScienceNetApp unified SPA integration", () => {
     const { rerender } = render(<ScienceNetApp />);
 
     await waitFor(() => {
-      expect(
-        screen.getByText(
-          "Wpisz frazę, aby przeszukać zasoby NASA lub dodaj własny wpis.",
-        ),
-      ).toBeInTheDocument();
+      expect(screen.getByTestId("suggested-articles-section")).toBeInTheDocument();
     });
     expect(mockApi.listItems).toHaveBeenCalledTimes(1);
 

@@ -55,6 +55,7 @@ describe("ScienceNetStore Singleton controller", () => {
       isStreaming: false,
       isLoadingInitial: false,
       hasSearched: false,
+      showingSuggested: false,
       searchRunId: 0,
       errorMessage: null,
       selectedItem: null,
@@ -342,6 +343,50 @@ describe("ScienceNetStore Singleton controller", () => {
 
     store.clearError();
     expect(store.getSnapshot().errorMessage).toBeNull();
+  });
+
+  it("switches to suggested view, aborts any active stream, clears error, and resets showingSuggested on search or create", async () => {
+    const streamGate = deferred();
+    let capturedSignal: AbortSignal | undefined;
+    const created = makeItem({ id: 77, title: "Nowa Zorza", source: "manual" });
+
+    const mockApi = {
+      streamSearch: vi.fn(async (_q, _handlers, opts) => {
+        capturedSignal = opts?.signal;
+        await streamGate.promise;
+      }),
+      createItem: vi.fn().mockResolvedValue(created),
+    } as unknown as ApiClient;
+    ApiClient.setInstance(mockApi);
+
+    const store = ScienceNetStore.getInstance();
+    // Show suggested when no stream is active clears prior error
+    await store.runSearch("   ");
+    expect(store.getSnapshot().errorMessage).toBe("Wpisz frazę do wyszukania.");
+    store.showSuggestedView();
+    expect(store.getSnapshot().showingSuggested).toBe(true);
+    expect(store.getSnapshot().errorMessage).toBeNull();
+    expect(store.getSnapshot().isStreaming).toBe(false);
+
+    // Starting a search resets showingSuggested to false
+    const searchPromise = store.runSearch("mars");
+    expect(store.getSnapshot().showingSuggested).toBe(false);
+    expect(store.getSnapshot().isStreaming).toBe(true);
+
+    // Switching back to suggested aborts active stream and sets isStreaming to false
+    store.showSuggestedView();
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(store.getSnapshot().showingSuggested).toBe(true);
+    expect(store.getSnapshot().isStreaming).toBe(false);
+
+    streamGate.resolve();
+    await searchPromise;
+
+    // Creating a new item resets showingSuggested to false so the item is immediately visible
+    store.openCreateModal();
+    expect(await store.submitItemForm({ title: "Nowa Zorza" })).toBe(true);
+    expect(store.getSnapshot().showingSuggested).toBe(false);
+    expect(store.getSnapshot().items[0]).toEqual(created);
   });
 
   it("manages create, edit, detail, and delete workflows in unified items list and cleans up translation IDs", async () => {

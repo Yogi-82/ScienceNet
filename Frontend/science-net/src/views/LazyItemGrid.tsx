@@ -55,7 +55,7 @@ export function LazyItemGrid({
   const visibleItems = items.slice(0, visibleCount);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-7">
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {visibleItems.map((item) => (
           <ItemCard
@@ -75,9 +75,17 @@ export function LazyItemGrid({
         <div
           ref={sentinelRef}
           data-testid="lazy-load-sentinel"
-          className="flex items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-900/40 py-4 text-xs text-slate-400"
+          className="flex items-center justify-center pt-2"
         >
-          Ładowanie kolejnych elementów ({visibleItems.length} / {items.length})...
+          <button
+            type="button"
+            onClick={() =>
+              setVisibleCount((prev) => Math.min(prev + batchSize, items.length))
+            }
+            className="cursor-pointer rounded-full border border-slate-400/20 bg-white/[0.04] px-6 py-2.5 text-[13px] font-medium text-slate-200 transition hover:border-sky-400/40 hover:bg-white/[0.08]"
+          >
+            Załaduj więcej artykułów ({visibleItems.length} / {items.length})
+          </button>
         </div>
       )}
     </div>
