@@ -18,7 +18,7 @@ Portal naukowy (SPA) w architekturze **MVC + Singleton** wykorzystujący **FastA
 - `Backend/` — API w FastAPI (`app/models`, `app/controllers`, `app/services`, `app/views`, `tests/`)
 - `Frontend/science-net/` — aplikacja Next.js 16.5.1 + Tailwind CSS v4 (`app/`, `src/models`, `src/services`, `src/controllers`, `src/views`, `src/__tests__/`)
 - `e2e/` — testy E2E **Playwright (tryb headed)** oraz runner testów mutacyjnych AST dla Pythona
-- `docs/` — [Specyfikacja projektu](docs/SPECYFIKACJA_PROJEKTU.md), diagram BPMN (Bizagi Modeler), Architektura + ERD (Draw.io), wireframe (Miro)
+- `docs/` — [Specyfikacja projektu (MD)](docs/SPECYFIKACJA_PROJEKTU.md) / [Specyfikacja projektu (PDF)](docs/SPECYFIKACJA_PROJEKTU.pdf), diagram BPMN (Bizagi Modeler), Architektura + ERD (Draw.io), wireframe (Miro)
 
 ## Uruchomienie lokalne (Windows PowerShell)
 
