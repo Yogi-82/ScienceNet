@@ -9,17 +9,23 @@ export const DEFAULT_LAZY_BATCH_SIZE = 6;
 interface LazyItemGridProps {
   items: ScienceItem[];
   batchSize?: number;
+  translatingIds: number[];
+  translatedViewIds: number[];
   onViewDetails: (item: ScienceItem) => void;
   onEdit: (item: ScienceItem) => void;
   onDelete: (item: ScienceItem) => void;
+  onTranslate: (item: ScienceItem) => void;
 }
 
 export function LazyItemGrid({
   items,
   batchSize = DEFAULT_LAZY_BATCH_SIZE,
+  translatingIds,
+  translatedViewIds,
   onViewDetails,
   onEdit,
   onDelete,
+  onTranslate,
 }: LazyItemGridProps) {
   const [visibleCount, setVisibleCount] = useState<number>(batchSize);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -55,9 +61,12 @@ export function LazyItemGrid({
           <ItemCard
             key={item.id}
             item={item}
+            isTranslating={translatingIds.includes(item.id)}
+            isTranslated={translatedViewIds.includes(item.id)}
             onViewDetails={onViewDetails}
             onEdit={onEdit}
             onDelete={onDelete}
+            onTranslate={onTranslate}
           />
         ))}
       </div>

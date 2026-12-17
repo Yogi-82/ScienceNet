@@ -1,7 +1,6 @@
 import {
   normalizeItemPayload,
   validateItemPayload,
-  type ActiveTab,
   type ScienceItem,
   type ScienceItemCreatePayload,
   type StreamOrigin,
@@ -14,44 +13,42 @@ export type FormModalState =
   | null;
 
 export interface ScienceNetState {
-  activeTab: ActiveTab;
   searchQuery: string;
-  searchItems: ScienceItem[];
+  items: ScienceItem[];
   searchOrigin: StreamOrigin | null;
   streamTotal: number;
   streamLoaded: number;
   isStreaming: boolean;
+  isLoadingInitial: boolean;
   hasSearched: boolean;
   searchRunId: number;
-  databaseItems: ScienceItem[];
-  databaseFilter: string;
-  isLoadingDatabase: boolean;
   errorMessage: string | null;
   selectedItem: ScienceItem | null;
   formModal: FormModalState;
   deletingItem: ScienceItem | null;
   isMutating: boolean;
+  translatingIds: number[];
+  translatedViewIds: number[];
 }
 
 function createInitialState(): ScienceNetState {
   return {
-    activeTab: "search",
     searchQuery: "",
-    searchItems: [],
+    items: [],
     searchOrigin: null,
     streamTotal: 0,
     streamLoaded: 0,
     isStreaming: false,
+    isLoadingInitial: false,
     hasSearched: false,
     searchRunId: 0,
-    databaseItems: [],
-    databaseFilter: "",
-    isLoadingDatabase: false,
     errorMessage: null,
     selectedItem: null,
     formModal: null,
     deletingItem: null,
     isMutating: false,
+    translatingIds: [],
+    translatedViewIds: [],
   };
 }
 
@@ -111,18 +108,27 @@ export class ScienceNetStore {
     this.setState({ searchQuery: query });
   }
 
-  public setDatabaseFilter(filter: string): void {
-    this.setState({ databaseFilter: filter });
-  }
-
   public clearError(): void {
     this.setState({ errorMessage: null });
   }
 
-  public async switchTab(tab: ActiveTab): Promise<void> {
-    this.setState({ activeTab: tab, errorMessage: null });
-    if (tab === "database") {
-      await this.loadDatabaseItems();
+  public async loadInitialItems(): Promise<void> {
+    this.setState({ isLoadingInitial: true, errorMessage: null });
+
+    try {
+      const items = await ApiClient.getInstance().listItems();
+      if (this.state.hasSearched) {
+        return;
+      }
+      this.setState({
+        items,
+        isLoadingInitial: false,
+      });
+    } catch (error) {
+      this.setState({
+        isLoadingInitial: false,
+        errorMessage: extractErrorMessage(error),
+      });
     }
   }
 
@@ -139,15 +145,16 @@ export class ScienceNetStore {
     this.activeAbortController = controller;
 
     this.setState({
-      activeTab: "search",
       searchQuery: rawQuery,
-      searchItems: [],
+      items: [],
       searchOrigin: null,
       streamTotal: 0,
       streamLoaded: 0,
       isStreaming: true,
+      isLoadingInitial: false,
       hasSearched: true,
       searchRunId: this.state.searchRunId + 1,
+      translatedViewIds: [],
       errorMessage: null,
     });
 
@@ -168,15 +175,15 @@ export class ScienceNetStore {
             if (controller.signal.aborted) {
               return;
             }
-            const alreadyExists = this.state.searchItems.some(
+            const alreadyExists = this.state.items.some(
               (existing) => existing.id === item.id,
             );
             if (alreadyExists) {
               return;
             }
-            const nextItems = [...this.state.searchItems, item];
+            const nextItems = [...this.state.items, item];
             this.setState({
-              searchItems: nextItems,
+              items: nextItems,
               streamLoaded: nextItems.length,
             });
           },
@@ -202,27 +209,6 @@ export class ScienceNetStore {
       }
       this.setState({
         isStreaming: false,
-        errorMessage: extractErrorMessage(error),
-      });
-    }
-  }
-
-  public async loadDatabaseItems(explicitFilter?: string): Promise<void> {
-    const filter = (explicitFilter ?? this.state.databaseFilter).trim();
-    this.setState({ isLoadingDatabase: true, errorMessage: null });
-
-    try {
-      const items = await ApiClient.getInstance().listItems({
-        limit: 100,
-        q: filter.length > 0 ? filter : undefined,
-      });
-      this.setState({
-        databaseItems: items,
-        isLoadingDatabase: false,
-      });
-    } catch (error) {
-      this.setState({
-        isLoadingDatabase: false,
         errorMessage: extractErrorMessage(error),
       });
     }
@@ -285,7 +271,7 @@ export class ScienceNetStore {
       if (modal.mode === "create") {
         const created = await ApiClient.getInstance().createItem(normalized);
         this.setState({
-          databaseItems: [created, ...this.state.databaseItems],
+          items: [created, ...this.state.items],
           formModal: null,
           isMutating: false,
         });
@@ -297,16 +283,19 @@ export class ScienceNetStore {
         normalized,
       );
       this.setState({
-        databaseItems: this.state.databaseItems.map((item) =>
-          item.id === updated.id ? updated : item,
-        ),
-        searchItems: this.state.searchItems.map((item) =>
+        items: this.state.items.map((item) =>
           item.id === updated.id ? updated : item,
         ),
         selectedItem:
           this.state.selectedItem?.id === updated.id
             ? updated
             : this.state.selectedItem,
+        translatedViewIds: this.state.translatedViewIds.filter(
+          (id) => id !== updated.id,
+        ),
+        translatingIds: this.state.translatingIds.filter(
+          (id) => id !== updated.id,
+        ),
         formModal: null,
         isMutating: false,
       });
@@ -330,19 +319,22 @@ export class ScienceNetStore {
 
     try {
       await ApiClient.getInstance().deleteItem(target.id);
-      const nextSearchItems = this.state.searchItems.filter(
+      const nextItems = this.state.items.filter(
         (item) => item.id !== target.id,
       );
       this.setState({
-        databaseItems: this.state.databaseItems.filter(
-          (item) => item.id !== target.id,
-        ),
-        searchItems: nextSearchItems,
-        streamLoaded: nextSearchItems.length,
+        items: nextItems,
+        streamLoaded: nextItems.length,
         selectedItem:
           this.state.selectedItem?.id === target.id
             ? null
             : this.state.selectedItem,
+        translatedViewIds: this.state.translatedViewIds.filter(
+          (id) => id !== target.id,
+        ),
+        translatingIds: this.state.translatingIds.filter(
+          (id) => id !== target.id,
+        ),
         deletingItem: null,
         isMutating: false,
       });
@@ -353,6 +345,60 @@ export class ScienceNetStore {
         errorMessage: extractErrorMessage(error),
       });
       return false;
+    }
+  }
+
+  public async translateOrToggleItem(item: ScienceItem): Promise<void> {
+    if (this.state.translatingIds.includes(item.id)) {
+      return;
+    }
+
+    if (this.state.translatedViewIds.includes(item.id)) {
+      this.setState({
+        translatedViewIds: this.state.translatedViewIds.filter(
+          (id) => id !== item.id,
+        ),
+      });
+      return;
+    }
+
+    if (item.title_pl !== null) {
+      this.setState({
+        translatedViewIds: [...this.state.translatedViewIds, item.id],
+      });
+      return;
+    }
+
+    this.setState({
+      translatingIds: [...this.state.translatingIds, item.id],
+      errorMessage: null,
+    });
+
+    try {
+      const translated = await ApiClient.getInstance().translateItem(item.id);
+      if (!this.state.translatingIds.includes(item.id)) {
+        return;
+      }
+      this.setState({
+        items: this.state.items.map((existing) =>
+          existing.id === translated.id ? translated : existing,
+        ),
+        selectedItem:
+          this.state.selectedItem?.id === translated.id
+            ? translated
+            : this.state.selectedItem,
+        translatingIds: this.state.translatingIds.filter(
+          (id) => id !== item.id,
+        ),
+        translatedViewIds: [...this.state.translatedViewIds, translated.id],
+      });
+    } catch (error) {
+      this.setState({
+        translatingIds: this.state.translatingIds.filter(
+          (id) => id !== item.id,
+        ),
+        errorMessage: extractErrorMessage(error),
+      });
     }
   }
 }

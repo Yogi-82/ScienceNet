@@ -16,6 +16,8 @@ function makeItem(overrides: Partial<ScienceItem> = {}): ScienceItem {
     nasa_id: "PIA00001",
     title: "Apollo 11",
     description: "Opis misji Apollo 11.",
+    title_pl: null,
+    description_pl: null,
     image_url: "https://example.com/apollo.jpg",
     query_tag: "apollo",
     date_created: "1969-07-20T00:00:00Z",
@@ -27,54 +29,19 @@ function makeItem(overrides: Partial<ScienceItem> = {}): ScienceItem {
 }
 
 describe("HeaderNav", () => {
-  it("highlights active search tab, hides zero badge, and dispatches tab and create callbacks", () => {
-    const onSelectTab = vi.fn();
+  it("renders brand logo without navigation tabs and dispatches create callback", () => {
     const onOpenCreate = vi.fn();
 
-    render(
-      <HeaderNav
-        activeTab="search"
-        databaseCount={0}
-        onSelectTab={onSelectTab}
-        onOpenCreate={onOpenCreate}
-      />,
-    );
+    render(<HeaderNav onOpenCreate={onOpenCreate} />);
 
-    const searchBtn = screen.getByTestId("nav-tab-search");
-    const dbBtn = screen.getByTestId("nav-tab-database");
+    expect(screen.getByRole("heading", { name: "ScienceNet" })).toBeInTheDocument();
+    expect(screen.queryByTestId("nav-tab-search")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("nav-tab-database")).not.toBeInTheDocument();
 
-    expect(searchBtn).toHaveClass("cursor-pointer", "bg-cyan-500/20", "text-cyan-200");
-    expect(dbBtn).toHaveClass("cursor-pointer", "text-slate-300");
-    expect(dbBtn).not.toHaveClass("bg-cyan-500/20");
-    expect(dbBtn).toHaveTextContent(/^Moja baza$/);
-
-    fireEvent.click(searchBtn);
-    expect(onSelectTab).toHaveBeenCalledWith("search");
-
-    fireEvent.click(dbBtn);
-    expect(onSelectTab).toHaveBeenCalledWith("database");
-
-    fireEvent.click(screen.getByTestId("btn-open-create"));
+    const createBtn = screen.getByTestId("btn-open-create");
+    expect(createBtn).toHaveTextContent("+ Dodaj wpis");
+    fireEvent.click(createBtn);
     expect(onOpenCreate).toHaveBeenCalledTimes(1);
-  });
-
-  it("highlights active database tab and shows positive item count badge", () => {
-    render(
-      <HeaderNav
-        activeTab="database"
-        databaseCount={4}
-        onSelectTab={vi.fn()}
-        onOpenCreate={vi.fn()}
-      />,
-    );
-
-    const searchBtn = screen.getByTestId("nav-tab-search");
-    const dbBtn = screen.getByTestId("nav-tab-database");
-
-    expect(searchBtn).toHaveClass("text-slate-300");
-    expect(searchBtn).not.toHaveClass("bg-cyan-500/20");
-    expect(dbBtn).toHaveClass("bg-cyan-500/20", "text-cyan-200");
-    expect(dbBtn).toHaveTextContent("Moja baza4");
   });
 });
 
@@ -143,29 +110,85 @@ describe("StreamStatusBar", () => {
 });
 
 describe("ItemCard", () => {
-  it("renders NASA badge styling, query tag, and description when present", () => {
-    render(
+  it("renders NASA badge styling, query tag, description, and translate states", () => {
+    const onTranslate = vi.fn();
+    const item = makeItem({
+      source: "nasa_api",
+      query_tag: "mars",
+      title: "Mars Rover",
+      description: "Opis Marsa",
+      title_pl: "Łazik marsjański",
+      description_pl: "Polski opis Marsa",
+    });
+
+    const { rerender } = render(
       <ItemCard
-        item={makeItem({ source: "nasa_api", query_tag: "mars", description: "Opis Marsa" })}
+        item={item}
+        isTranslating={false}
+        isTranslated={false}
         onViewDetails={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
+        onTranslate={onTranslate}
       />,
     );
 
     const sourceBadge = screen.getByText("NASA API");
     expect(sourceBadge).toHaveClass("rounded-full", "bg-indigo-500/20", "text-indigo-200");
     expect(screen.getByText("#mars")).toBeInTheDocument();
+    expect(screen.getByText("Mars Rover")).toBeInTheDocument();
     expect(screen.getByText("Opis Marsa")).toBeInTheDocument();
+    expect(screen.queryByTestId("translation-badge")).not.toBeInTheDocument();
+
+    const translateBtn = screen.getByTestId("btn-item-translate");
+    expect(translateBtn).toHaveTextContent("Przetłumacz na PL");
+    expect(translateBtn).not.toBeDisabled();
+    fireEvent.click(translateBtn);
+    expect(onTranslate).toHaveBeenCalledWith(item);
+
+    // Translating state disables button and updates label
+    rerender(
+      <ItemCard
+        item={item}
+        isTranslating={true}
+        isTranslated={false}
+        onViewDetails={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onTranslate={onTranslate}
+      />,
+    );
+    expect(screen.getByTestId("btn-item-translate")).toHaveTextContent("Tłumaczenie...");
+    expect(screen.getByTestId("btn-item-translate")).toBeDisabled();
+
+    // Translated state displays Polish content, PL badge, and toggle-back label
+    rerender(
+      <ItemCard
+        item={item}
+        isTranslating={false}
+        isTranslated={true}
+        onViewDetails={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onTranslate={onTranslate}
+      />,
+    );
+    expect(screen.getByTestId("translation-badge")).toHaveTextContent("PL");
+    expect(screen.getByText("Łazik marsjański")).toBeInTheDocument();
+    expect(screen.getByText("Polski opis Marsa")).toBeInTheDocument();
+    expect(screen.getByTestId("btn-item-translate")).toHaveTextContent("Pokaż oryginał");
   });
 
   it("renders manual badge styling, omits empty query tag, and falls back when description is null", () => {
     render(
       <ItemCard
         item={makeItem({ source: "manual", query_tag: null, description: null })}
+        isTranslating={false}
+        isTranslated={false}
         onViewDetails={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
+        onTranslate={vi.fn()}
       />,
     );
 
@@ -177,21 +200,71 @@ describe("ItemCard", () => {
 });
 
 describe("ItemDetailModal", () => {
-  it("renders optional query tag, nasa_id, and description when present, and fallbacks when null", () => {
+  it("renders optional fields, fallbacks, Polish translation view, and translate callback", () => {
+    const onTranslate = vi.fn();
+    const item = makeItem({
+      query_tag: "apollo",
+      nasa_id: "PIA42",
+      title: "Apollo Mission",
+      description: "Pełny opis",
+      title_pl: "Misja Apollo",
+      description_pl: "Pełny opis po polsku",
+    });
+
     const { rerender } = render(
       <ItemDetailModal
-        item={makeItem({ query_tag: "apollo", nasa_id: "PIA42", description: "Pełny opis" })}
+        item={item}
+        isTranslating={false}
+        isTranslated={false}
+        onTranslate={onTranslate}
         onClose={vi.fn()}
       />,
     );
 
     expect(screen.getByText("#apollo")).toBeInTheDocument();
     expect(screen.getByText("NASA ID: PIA42")).toBeInTheDocument();
+    expect(screen.getByText("Apollo Mission")).toBeInTheDocument();
     expect(screen.getByText("Pełny opis")).toBeInTheDocument();
+    expect(screen.queryByTestId("translation-badge")).not.toBeInTheDocument();
+
+    const detailTranslateBtn = screen.getByTestId("btn-detail-translate");
+    expect(detailTranslateBtn).toHaveTextContent("Przetłumacz na PL");
+    expect(detailTranslateBtn).not.toBeDisabled();
+    fireEvent.click(detailTranslateBtn);
+    expect(onTranslate).toHaveBeenCalledWith(item);
+
+    rerender(
+      <ItemDetailModal
+        item={item}
+        isTranslating={true}
+        isTranslated={false}
+        onTranslate={onTranslate}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("btn-detail-translate")).toHaveTextContent("Tłumaczenie...");
+    expect(screen.getByTestId("btn-detail-translate")).toBeDisabled();
+
+    rerender(
+      <ItemDetailModal
+        item={item}
+        isTranslating={false}
+        isTranslated={true}
+        onTranslate={onTranslate}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("translation-badge")).toHaveTextContent("PL");
+    expect(screen.getByText("Misja Apollo")).toBeInTheDocument();
+    expect(screen.getByText("Pełny opis po polsku")).toBeInTheDocument();
+    expect(screen.getByTestId("btn-detail-translate")).toHaveTextContent("Pokaż oryginał");
 
     rerender(
       <ItemDetailModal
         item={makeItem({ query_tag: null, nasa_id: null, description: null })}
+        isTranslating={false}
+        isTranslated={false}
+        onTranslate={onTranslate}
         onClose={vi.fn()}
       />,
     );

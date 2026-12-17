@@ -10,6 +10,8 @@ function makeItem(overrides: Partial<ScienceItem> = {}): ScienceItem {
     nasa_id: "PIA00001",
     title: "Mars Rover",
     description: "Photo from Mars",
+    title_pl: null,
+    description_pl: null,
     image_url: "https://images-assets.nasa.gov/image/PIA00001/PIA00001~thumb.jpg",
     query_tag: "mars",
     date_created: "2024-01-15T00:00:00Z",
@@ -140,6 +142,37 @@ describe("ApiClient Singleton", () => {
       "http://127.0.0.1:8000/api/items/7",
       expect.objectContaining({ method: "DELETE" }),
     );
+  });
+
+  it("translates an item via POST /api/items/{id}/translate and propagates HTTP errors", async () => {
+    const translated = makeItem({
+      id: 7,
+      title_pl: "Łazik marsjański",
+      description_pl: "Zdjęcie z Marsa",
+    });
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(translated), { status: 200 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Translation failed" }), {
+          status: 502,
+        }),
+      );
+    const client = new ApiClient(fetchMock);
+
+    expect(await client.translateItem(7)).toEqual(translated);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "http://127.0.0.1:8000/api/items/7/translate",
+      expect.objectContaining({ method: "POST" }),
+    );
+
+    await expect(client.translateItem(7)).rejects.toMatchObject({
+      status: 502,
+      message: "Translation failed",
+    });
   });
 
   it("throws ApiError with detail from JSON error body or HTTP status fallback", async () => {

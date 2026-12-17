@@ -2,14 +2,14 @@ export type ItemSource = "nasa_api" | "manual";
 
 export type StreamOrigin = "nasa_api" | "database";
 
-export type ActiveTab = "search" | "database";
-
 export interface ScienceItem {
   id: number;
   search_query_id: number | null;
   nasa_id: string | null;
   title: string;
   description: string | null;
+  title_pl: string | null;
+  description_pl: string | null;
   image_url: string | null;
   query_tag: string | null;
   date_created: string | null;
@@ -114,4 +114,38 @@ export function formatDisplayDate(isoDate: string | null): string {
     return "Brak daty";
   }
   return parsed.toISOString().slice(0, 10);
+}
+
+export interface ItemDisplayContent {
+  title: string;
+  description: string | null;
+  isShowingPolish: boolean;
+}
+
+export function getItemDisplayContent(
+  item: ScienceItem,
+  isTranslated: boolean,
+): ItemDisplayContent {
+  if (isTranslated && item.title_pl !== null) {
+    return {
+      title: item.title_pl,
+      description: item.description_pl ?? item.description,
+      isShowingPolish: true,
+    };
+  }
+  return {
+    title: item.title,
+    description: item.description,
+    isShowingPolish: false,
+  };
+}
+
+export function getTranslateButtonLabel(
+  isTranslating: boolean,
+  isShowingPolish: boolean,
+): string {
+  if (isTranslating) {
+    return "Tłumaczenie...";
+  }
+  return isShowingPolish ? "Pokaż oryginał" : "Przetłumacz na PL";
 }

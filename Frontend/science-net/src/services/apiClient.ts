@@ -141,6 +141,17 @@ export class ApiClient {
     await this.ensureOk(response);
   }
 
+  public async translateItem(id: number): Promise<ScienceItem> {
+    const response = await this.fetchImpl(
+      `${this.baseUrl}/api/items/${id}/translate`,
+      {
+        method: "POST",
+      },
+    );
+    await this.ensureOk(response);
+    return (await response.json()) as ScienceItem;
+  }
+
   public async streamSearch(
     query: string,
     handlers: StreamSearchHandlers,

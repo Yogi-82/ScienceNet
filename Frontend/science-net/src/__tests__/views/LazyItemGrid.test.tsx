@@ -10,6 +10,8 @@ function makeItems(count: number): ScienceItem[] {
     nasa_id: `NASA-${idx + 1}`,
     title: `Zasób naukowy ${idx + 1}`,
     description: `Opis elementu ${idx + 1}`,
+    title_pl: `Polski tytuł ${idx + 1}`,
+    description_pl: `Polski opis ${idx + 1}`,
     image_url: `https://example.com/img-${idx + 1}.jpg`,
     query_tag: "space",
     date_created: "2024-01-01T00:00:00Z",
@@ -26,7 +28,7 @@ describe("LazyItemGrid", () => {
     globalThis.IntersectionObserver = originalObserver;
   });
 
-  it("renders initial batch of 6, configures IntersectionObserver with 160px rootMargin, loads batches, and disconnects", () => {
+  it("renders initial batch of 6, passes translation flags per item, loads batches on intersection, and disconnects", () => {
     let observerCallback: IntersectionObserverCallback | null = null;
     let capturedOptions: IntersectionObserverInit | undefined;
     const observeMock = vi.fn();
@@ -52,9 +54,12 @@ describe("LazyItemGrid", () => {
     const { rerender, unmount } = render(
       <LazyItemGrid
         items={makeItems(4)}
+        translatingIds={[2]}
+        translatedViewIds={[1]}
         onViewDetails={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
+        onTranslate={vi.fn()}
       />,
     );
 
@@ -63,13 +68,23 @@ describe("LazyItemGrid", () => {
     expect(screen.queryByTestId("lazy-load-sentinel")).not.toBeInTheDocument();
     expect(observeMock).not.toHaveBeenCalled();
 
+    // Per-item translation state forwarded accurately
+    const translateButtons = screen.getAllByTestId("btn-item-translate");
+    expect(translateButtons[0]).toHaveTextContent("Pokaż oryginał");
+    expect(translateButtons[1]).toHaveTextContent("Tłumaczenie...");
+    expect(translateButtons[1]).toBeDisabled();
+    expect(translateButtons[2]).toHaveTextContent("Przetłumacz na PL");
+
     // Growing items above batchSize dynamically attaches IntersectionObserver
     rerender(
       <LazyItemGrid
         items={makeItems(14)}
+        translatingIds={[]}
+        translatedViewIds={[]}
         onViewDetails={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
+        onTranslate={vi.fn()}
       />,
     );
 
@@ -121,9 +136,12 @@ describe("LazyItemGrid", () => {
     render(
       <LazyItemGrid
         items={makeItems(10)}
+        translatingIds={[]}
+        translatedViewIds={[]}
         onViewDetails={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
+        onTranslate={vi.fn()}
       />,
     );
 
