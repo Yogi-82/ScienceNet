@@ -20,3 +20,7 @@ class Settings(metaclass=SingletonMeta):
         )
         self.nasa_api_timeout: float = float(os.getenv("NASA_API_TIMEOUT", "15.0"))
         self.stream_item_delay_ms: int = int(os.getenv("STREAM_ITEM_DELAY_MS", "0"))
+        self.translate_api_url: str = os.getenv(
+            "TRANSLATE_API_URL",
+            "https://translate.googleapis.com/translate_a/single",
+        )

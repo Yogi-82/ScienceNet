@@ -39,6 +39,8 @@ class ScienceItem(Base):
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    title_pl: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    description_pl: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     image_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     query_tag: Mapped[Optional[str]] = mapped_column(
         String(150), nullable=True, index=True

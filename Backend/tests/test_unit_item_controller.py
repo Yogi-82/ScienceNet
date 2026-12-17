@@ -1,5 +1,7 @@
+import asyncio
 from datetime import timedelta
 
+import httpx
 import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -7,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.controllers.item_controller import ItemController
 from app.models.schemas import ScienceItemCreate, ScienceItemUpdate
+from app.services.translation_service import TranslationService
 
 
 def test_item_controller_is_singleton() -> None:
@@ -161,3 +164,92 @@ def test_item_controller_list_default_limit_is_50(db_session: Session) -> None:
     default_list = controller.list_items(db_session)
     assert len(default_list) == 50
     assert default_list[0].title == "Item 50"
+
+
+def test_item_controller_update_invalidates_stale_translations(
+    db_session: Session,
+) -> None:
+    controller = ItemController()
+    item = controller.create_item(
+        db_session,
+        ScienceItemCreate(
+            title="Mars Rover",
+            description="Exploring Gale Crater",
+            query_tag="mars",
+        ),
+    )
+    item.title_pl = "Łazik marsjański"
+    item.description_pl = "Eksploracja krateru Gale"
+    db_session.commit()
+
+    # Unrelated update preserves both translations
+    after_tag = controller.update_item(
+        db_session, item.id, ScienceItemUpdate(query_tag="red planet")
+    )
+    assert after_tag.title_pl == "Łazik marsjański"
+    assert after_tag.description_pl == "Eksploracja krateru Gale"
+
+    # Identical title and description values preserve both translations
+    after_same = controller.update_item(
+        db_session,
+        item.id,
+        ScienceItemUpdate(title="Mars Rover", description="Exploring Gale Crater"),
+    )
+    assert after_same.title_pl == "Łazik marsjański"
+    assert after_same.description_pl == "Eksploracja krateru Gale"
+
+    # Changing title resets only title_pl
+    after_title = controller.update_item(
+        db_session, item.id, ScienceItemUpdate(title="Perseverance Rover")
+    )
+    assert after_title.title == "Perseverance Rover"
+    assert after_title.title_pl is None
+    assert after_title.description_pl == "Eksploracja krateru Gale"
+
+    # Restore title_pl, then change description -> resets only description_pl
+    after_title.title_pl = "Łazik Perseverance"
+    db_session.commit()
+    after_desc = controller.update_item(
+        db_session, item.id, ScienceItemUpdate(description="Exploring Jezero Crater")
+    )
+    assert after_desc.title_pl == "Łazik Perseverance"
+    assert after_desc.description == "Exploring Jezero Crater"
+    assert after_desc.description_pl is None
+
+    # Setting description to None also resets description_pl
+    after_desc.description_pl = "Eksploracja krateru Jezero"
+    db_session.commit()
+    after_null_desc = controller.update_item(
+        db_session, item.id, ScienceItemUpdate(description=None)
+    )
+    assert after_null_desc.title_pl == "Łazik Perseverance"
+    assert after_null_desc.description is None
+    assert after_null_desc.description_pl is None
+
+
+def test_item_controller_translate_item_delegates_to_translation_service(
+    db_session: Session,
+) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        text = request.url.params["q"]
+        return httpx.Response(200, json=[[[f"PL:{text}", text]], None, "en"])
+
+    TranslationService.reset_instance()
+    ItemController.reset_instance()
+    TranslationService(transport=httpx.MockTransport(handler))
+    controller = ItemController()
+
+    created = controller.create_item(
+        db_session,
+        ScienceItemCreate(title="Solar Flare", description="Sun eruption"),
+    )
+    translated = asyncio.run(controller.translate_item(db_session, created.id))
+    assert translated.title_pl == "PL:Solar Flare"
+    assert translated.description_pl == "PL:Sun eruption"
+
+    # Explicit dependency injection also works
+    ItemController.reset_instance()
+    TranslationService.reset_instance()
+    custom_service = TranslationService(transport=httpx.MockTransport(handler))
+    injected_controller = ItemController(translation_service=custom_service)
+    assert injected_controller._translation_service is custom_service

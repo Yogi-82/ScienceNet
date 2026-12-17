@@ -6,10 +6,17 @@ from sqlalchemy.orm import Session
 
 from app.models.orm import ScienceItem, utc_now
 from app.models.schemas import ScienceItemCreate, ScienceItemUpdate
+from app.services.translation_service import TranslationService
 from app.singleton import SingletonMeta
 
 
 class ItemController(metaclass=SingletonMeta):
+    def __init__(
+        self,
+        translation_service: Optional[TranslationService] = None,
+    ) -> None:
+        self._translation_service = translation_service or TranslationService()
+
     def list_items(
         self,
         db: Session,
@@ -57,6 +64,10 @@ class ItemController(metaclass=SingletonMeta):
     ) -> ScienceItem:
         item = self.get_item(db, item_id)
         updates = payload.model_dump(exclude_unset=True)
+        if "title" in updates and updates["title"] != item.title:
+            item.title_pl = None
+        if "description" in updates and updates["description"] != item.description:
+            item.description_pl = None
         for field, value in updates.items():
             setattr(item, field, value)
         item.updated_at = utc_now()
@@ -68,3 +79,6 @@ class ItemController(metaclass=SingletonMeta):
         item = self.get_item(db, item_id)
         db.delete(item)
         db.commit()
+
+    async def translate_item(self, db: Session, item_id: int) -> ScienceItem:
+        return await self._translation_service.translate_item(db, item_id)

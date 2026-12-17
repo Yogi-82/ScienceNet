@@ -70,6 +70,7 @@ def test_settings_defaults_when_env_unset(monkeypatch: pytest.MonkeyPatch) -> No
         "NASA_IMAGES_API_URL",
         "NASA_API_TIMEOUT",
         "STREAM_ITEM_DELAY_MS",
+        "TRANSLATE_API_URL",
     ):
         monkeypatch.delenv(key, raising=False)
 
@@ -86,6 +87,10 @@ def test_settings_defaults_when_env_unset(monkeypatch: pytest.MonkeyPatch) -> No
     assert settings.nasa_images_api_url == "https://images-api.nasa.gov/search"
     assert settings.nasa_api_timeout == 15.0
     assert settings.stream_item_delay_ms == 0
+    assert (
+        settings.translate_api_url
+        == "https://translate.googleapis.com/translate_a/single"
+    )
 
 
 def test_settings_parses_custom_env_values(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -94,6 +99,7 @@ def test_settings_parses_custom_env_values(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setenv("NASA_IMAGES_API_URL", "https://custom.nasa.test/search")
     monkeypatch.setenv("NASA_API_TIMEOUT", "7.5")
     monkeypatch.setenv("STREAM_ITEM_DELAY_MS", "25")
+    monkeypatch.setenv("TRANSLATE_API_URL", "https://custom.translate.test/single")
 
     Settings.reset_instance()
     with patch("app.config.load_dotenv"):
@@ -104,6 +110,7 @@ def test_settings_parses_custom_env_values(monkeypatch: pytest.MonkeyPatch) -> N
     assert settings.nasa_images_api_url == "https://custom.nasa.test/search"
     assert settings.nasa_api_timeout == 7.5
     assert settings.stream_item_delay_ms == 25
+    assert settings.translate_api_url == "https://custom.translate.test/single"
 
 
 def test_database_manager_creates_tables_and_manages_sessions(
@@ -160,6 +167,9 @@ def test_orm_table_metadata_defaults_and_constraints(
     assert si_cols["title"].type.length == 255
     assert si_cols["title"].nullable is False
     assert si_cols["description"].nullable is True
+    assert si_cols["title_pl"].type.length == 255
+    assert si_cols["title_pl"].nullable is True
+    assert si_cols["description_pl"].nullable is True
     assert si_cols["image_url"].type.length == 500
     assert si_cols["image_url"].nullable is True
     assert si_cols["query_tag"].type.length == 150
@@ -196,6 +206,8 @@ def test_orm_table_metadata_defaults_and_constraints(
     db_session.commit()
     db_session.refresh(item)
     assert item.source == "manual"
+    assert item.title_pl is None
+    assert item.description_pl is None
     assert item.created_at is not None
     assert item.updated_at is not None
 

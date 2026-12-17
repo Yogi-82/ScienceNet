@@ -12,6 +12,7 @@ from app.database import DatabaseManager
 from app.main import create_app
 from app.services.nasa_client import NasaApiClient
 from app.services.search_service import SearchService
+from app.services.translation_service import TranslationService
 
 
 def reset_all_singletons() -> None:
@@ -21,6 +22,7 @@ def reset_all_singletons() -> None:
     SearchController.reset_instance()
     ItemController.reset_instance()
     SearchService.reset_instance()
+    TranslationService.reset_instance()
     NasaApiClient.reset_instance()
     Settings.reset_instance()
 
@@ -35,6 +37,9 @@ def isolated_env(
     monkeypatch.setenv("NASA_IMAGES_API_URL", "https://images-api.nasa.gov/search")
     monkeypatch.setenv("NASA_API_TIMEOUT", "10.0")
     monkeypatch.setenv("STREAM_ITEM_DELAY_MS", "0")
+    monkeypatch.setenv(
+        "TRANSLATE_API_URL", "https://translate.googleapis.com/translate_a/single"
+    )
     reset_all_singletons()
     yield db_file
     reset_all_singletons()

@@ -74,3 +74,12 @@ def delete_item(
     db: Session = Depends(get_db),
 ) -> None:
     ItemController().delete_item(db, item_id)
+
+
+@router.post("/{item_id}/translate", response_model=ScienceItemResponse)
+async def translate_item(
+    item_id: int,
+    db: Session = Depends(get_db),
+) -> ScienceItemResponse:
+    item = await ItemController().translate_item(db, item_id)
+    return ScienceItemResponse.model_validate(item)

@@ -5,9 +5,11 @@ import httpx
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
 
+from app.controllers.item_controller import ItemController
 from app.controllers.search_controller import SearchController
 from app.services.nasa_client import NasaApiClient
 from app.services.search_service import SearchService
+from app.services.translation_service import TranslationService
 from app.views.health_view import router as health_router
 from app.views.item_view import router as item_router
 from app.views.search_view import router as search_router
@@ -20,6 +22,13 @@ def _install_mock_transport(handler) -> None:
     client = NasaApiClient(transport=httpx.MockTransport(handler))
     service = SearchService(nasa_client=client)
     SearchController(search_service=service, nasa_client=client)
+
+
+def _install_mock_translation_transport(handler) -> None:
+    TranslationService.reset_instance()
+    ItemController.reset_instance()
+    service = TranslationService(transport=httpx.MockTransport(handler))
+    ItemController(translation_service=service)
 
 
 def test_health_endpoint_and_cors(client: TestClient) -> None:
@@ -69,6 +78,7 @@ def test_router_tags_and_openapi_parameter_contracts(client: TestClient) -> None
 
     assert spec["paths"]["/api/health"]["get"]["tags"] == ["health"]
     assert spec["paths"]["/api/items"]["get"]["tags"] == ["items"]
+    assert spec["paths"]["/api/items/{item_id}/translate"]["post"]["tags"] == ["items"]
     assert spec["paths"]["/api/search"]["get"]["tags"] == ["search"]
     assert spec["paths"]["/api/search/stream"]["get"]["tags"] == ["search"]
 
@@ -369,3 +379,124 @@ def test_image_stream_endpoint_success_404_and_502(
     err_net = client.get(f"/api/images/stream/{with_img['id']}")
     assert err_net.status_code == 502
     assert err_net.json()["detail"] == "Failed to stream image from upstream"
+
+
+def test_translate_item_endpoint_cache_invalidation_404_and_502(
+    client: TestClient,
+) -> None:
+    missing = client.post("/api/items/99999/translate")
+    assert missing.status_code == 404
+    assert missing.json()["detail"] == "Item not found"
+
+    created = client.post(
+        "/api/items",
+        json={
+            "title": "Mars Rover",
+            "description": "Exploring the red planet",
+        },
+    ).json()
+    item_id = created["id"]
+    assert created["title_pl"] is None
+    assert created["description_pl"] is None
+
+    api_calls: list[str] = []
+
+    def translate_handler(request: httpx.Request) -> httpx.Response:
+        text = request.url.params["q"]
+        api_calls.append(text)
+        translations = {
+            "Mars Rover": "Łazik marsjański",
+            "Exploring the red planet": "Eksploracja czerwonej planety",
+            "Curiosity Rover": "Łazik Curiosity",
+            "Updated rover mission": "Zaktualizowana misja łazika",
+        }
+        return httpx.Response(200, json=[[[translations[text], text]], None, "en"])
+
+    _install_mock_translation_transport(translate_handler)
+
+    # First translate calls external API for title and description
+    first = client.post(f"/api/items/{item_id}/translate")
+    assert first.status_code == 200
+    body = first.json()
+    assert body["id"] == item_id
+    assert body["title_pl"] == "Łazik marsjański"
+    assert body["description_pl"] == "Eksploracja czerwonej planety"
+    assert api_calls == ["Mars Rover", "Exploring the red planet"]
+
+    # Persisted fields are exposed on GET /api/items/{id}
+    fetched = client.get(f"/api/items/{item_id}")
+    assert fetched.status_code == 200
+    assert fetched.json()["title_pl"] == "Łazik marsjański"
+    assert fetched.json()["description_pl"] == "Eksploracja czerwonej planety"
+
+    # Second translate serves directly from DB cache (no upstream API calls)
+    second = client.post(f"/api/items/{item_id}/translate")
+    assert second.status_code == 200
+    assert second.json()["title_pl"] == "Łazik marsjański"
+    assert second.json()["description_pl"] == "Eksploracja czerwonej planety"
+    assert api_calls == ["Mars Rover", "Exploring the red planet"]
+
+    # PUT changing title invalidates title_pl while preserving description_pl
+    put_resp = client.put(
+        f"/api/items/{item_id}",
+        json={"title": "Curiosity Rover"},
+    )
+    assert put_resp.status_code == 200
+    assert put_resp.json()["title_pl"] is None
+    assert put_resp.json()["description_pl"] == "Eksploracja czerwonej planety"
+
+    # Re-translating only calls upstream for the invalidated title
+    retranslated_title = client.post(f"/api/items/{item_id}/translate")
+    assert retranslated_title.status_code == 200
+    assert retranslated_title.json()["title_pl"] == "Łazik Curiosity"
+    assert (
+        retranslated_title.json()["description_pl"] == "Eksploracja czerwonej planety"
+    )
+    assert api_calls == [
+        "Mars Rover",
+        "Exploring the red planet",
+        "Curiosity Rover",
+    ]
+
+    # PATCH changing description invalidates description_pl while preserving title_pl
+    patch_resp = client.patch(
+        f"/api/items/{item_id}",
+        json={"description": "Updated rover mission"},
+    )
+    assert patch_resp.status_code == 200
+    assert patch_resp.json()["title_pl"] == "Łazik Curiosity"
+    assert patch_resp.json()["description_pl"] is None
+
+    retranslated_desc = client.post(f"/api/items/{item_id}/translate")
+    assert retranslated_desc.status_code == 200
+    assert retranslated_desc.json()["title_pl"] == "Łazik Curiosity"
+    assert retranslated_desc.json()["description_pl"] == "Zaktualizowana misja łazika"
+    assert api_calls == [
+        "Mars Rover",
+        "Exploring the red planet",
+        "Curiosity Rover",
+        "Updated rover mission",
+    ]
+
+    # PATCH with unchanged values preserves both translations
+    noop_patch = client.patch(
+        f"/api/items/{item_id}",
+        json={
+            "title": "Curiosity Rover",
+            "description": "Updated rover mission",
+        },
+    )
+    assert noop_patch.status_code == 200
+    assert noop_patch.json()["title_pl"] == "Łazik Curiosity"
+    assert noop_patch.json()["description_pl"] == "Zaktualizowana misja łazika"
+
+    # Upstream failure returns 502
+    untranslated = client.post("/api/items", json={"title": "Saturn Rings"}).json()
+
+    def error_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, text="Upstream down")
+
+    _install_mock_translation_transport(error_handler)
+    err_resp = client.post(f"/api/items/{untranslated['id']}/translate")
+    assert err_resp.status_code == 502
+    assert err_resp.json()["detail"] == "Failed to translate item"

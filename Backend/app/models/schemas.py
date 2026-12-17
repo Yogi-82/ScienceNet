@@ -57,6 +57,8 @@ class ScienceItemResponse(BaseModel):
     nasa_id: Optional[str]
     title: str
     description: Optional[str]
+    title_pl: Optional[str]
+    description_pl: Optional[str]
     image_url: Optional[str]
     query_tag: Optional[str]
     date_created: Optional[str]
